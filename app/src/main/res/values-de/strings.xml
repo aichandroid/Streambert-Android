@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Streambert</string>
+    <string name="tab_home">Start</string>
+    <string name="tab_search">Suche</string>
+    <string name="tab_library">Bibliothek</string>
+    <string name="tab_downloads">Downloads</string>
+    <string name="tab_settings">Einstellungen</string>
+    <string name="setup_title">STREAMBERT</string>
+    <string name="setup_subtitle">TMDB API Read Access Token eingeben, um zu starten</string>
+    <string name="setup_token_label">TMDB API Read Access Token</string>
+    <string name="setup_verify_cta">Prüfen &amp; Weiter</string>
+    <string name="setup_skip_cta">Überspringen (Offline)</string>
+    <string name="download_channel_name">Offline-Downloads</string>
+    <string name="download_channel_description">Fortschritt für Video-Downloads im Hintergrund</string>
+    <string name="download_complete_title">Download abgeschlossen</string>
+    <string name="new_episode_channel_name">Neue Episoden</string>
+    <string name="new_episode_channel_description">Benachrichtigungen über neue Episoden gespeicherter Serien</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Streambert</string>
+    <string name="tab_home">Beranda</string>
+    <string name="tab_search">Cari</string>
+    <string name="tab_library">Pustaka</string>
+    <string name="tab_downloads">Unduhan</string>
+    <string name="tab_settings">Setelan</string>
+    <string name="setup_title">STREAMBERT</string>
+    <string name="setup_subtitle">Masukkan TMDB API Read Access Token untuk memulai</string>
+    <string name="setup_token_label">TMDB API Read Access Token</string>
+    <string name="setup_verify_cta">Verifikasi &amp; Lanjut</string>
+    <string name="setup_skip_cta">Lewati (Mode Offline)</string>
+    <string name="download_channel_name">Unduhan Offline</string>
+    <string name="download_channel_description">Progres unduhan video di latar belakang</string>
+    <string name="download_complete_title">Unduhan Selesai</string>
+    <string name="new_episode_channel_name">Notifikasi Episode Baru</string>
+    <string name="new_episode_channel_description">Pemberitahuan saat serial di Watchlist merilis episode baru</string>
+</resources>
