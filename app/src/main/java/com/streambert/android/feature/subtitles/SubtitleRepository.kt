@@ -1,5 +1,6 @@
 package com.streambert.android.feature.subtitles
 
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.storage.SecureKeyStore
 import com.streambert.android.core.storage.SecureKeys
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +98,7 @@ class DefaultSubtitleRepository(
         languageCode: String?,
     ): SubtitleSearchResult {
         if (tmdbId <= 0) {
-            return SubtitleSearchResult.Error("ID media TMDB tidak valid.")
+            return SubtitleSearchResult.Error(AppLanguageHolder.strings.subRepoInvalidTmdbId)
         }
 
         val subdlKey = secureKeyStore.get(SecureKeys.SUBDL_API_KEY)?.trim().orEmpty()
@@ -134,10 +135,10 @@ class DefaultSubtitleRepository(
                         val rawPath = item.subdlDownloadPath
                             ?.trim()
                             ?.takeIf { it.isNotEmpty() && !it.contains("..") }
-                            ?: error("Path unduhan SubDL tidak valid.")
+                            ?: error(AppLanguageHolder.strings.subRepoInvalidSubdlPath)
                         val normalizedPath = if (rawPath.startsWith("/")) rawPath else "/$rawPath"
                         val downloadUrl = "${subdlDownloadBase.trimEnd('/')}$normalizedPath"
-                        downloadUrl.toHttpUrlOrNull() ?: error("URL SubDL tidak valid.")
+                        downloadUrl.toHttpUrlOrNull() ?: error(AppLanguageHolder.strings.subRepoInvalidSubdlUrl)
 
                         val req = Request.Builder()
                             .url(downloadUrl)
@@ -146,7 +147,7 @@ class DefaultSubtitleRepository(
                             .build()
                         val zipBytes = executeBinaryCall(req)
                         val extracted = SubtitleZipExtractor.extractFirstSubtitle(zipBytes)
-                            ?: error("File subtitle tidak ditemukan dalam arsip ZIP SubDL.")
+                            ?: error(AppLanguageHolder.strings.subRepoNotFoundInZip)
 
                         val target = File(subDir, "sub_${clock()}_${extracted.fileName}")
                         target.writeBytes(extracted.bytes)
@@ -166,7 +167,7 @@ class DefaultSubtitleRepository(
                     SubtitleProvider.WYZIE -> {
                         val url = item.directUrl?.trim()
                             ?.takeIf { it.toHttpUrlOrNull() != null }
-                            ?: error("URL subtitle Wyzie tidak valid.")
+                            ?: error(AppLanguageHolder.strings.subRepoInvalidWyzieUrl)
 
                         val req = Request.Builder()
                             .url(url)
@@ -174,7 +175,7 @@ class DefaultSubtitleRepository(
                             .header("User-Agent", USER_AGENT)
                             .build()
                         val bytes = executeBinaryCall(req)
-                        if (bytes.isEmpty()) error("File subtitle Wyzie kosong.")
+                        if (bytes.isEmpty()) error(AppLanguageHolder.strings.subRepoEmptyWyzie)
 
                         val ext = if (url.contains(".vtt", ignoreCase = true)) {
                             "vtt"
@@ -209,7 +210,7 @@ class DefaultSubtitleRepository(
         languageCode: String?,
     ): SubtitleSearchResult {
         val baseHttp = subdlApiBase.toHttpUrlOrNull()
-            ?: return SubtitleSearchResult.Error("Konfigurasi URL SubDL tidak valid.")
+            ?: return SubtitleSearchResult.Error(AppLanguageHolder.strings.subRepoInvalidSubdlConfig)
         val builder = baseHttp.newBuilder()
             .addQueryParameter("api_key", apiKey)
             .addQueryParameter("tmdb_id", tmdbId.toString())
@@ -238,12 +239,12 @@ class DefaultSubtitleRepository(
         return try {
             val (code, body) = executeTextCall(request)
             if (code !in 200..299) {
-                return SubtitleSearchResult.Error("SubDL error $code")
+                return SubtitleSearchResult.Error(AppLanguageHolder.strings.subRepoSubdlErr(code))
             }
             val parsed = runCatching { json.decodeFromString<SubDlResponseDto>(body) }.getOrNull()
-                ?: return SubtitleSearchResult.Error("Respon SubDL tidak valid")
+                ?: return SubtitleSearchResult.Error(AppLanguageHolder.strings.subRepoInvalidSubdlResp)
             if (!parsed.status || parsed.subtitles.isEmpty()) {
-                return SubtitleSearchResult.Error("SubDL: tidak ada hasil")
+                return SubtitleSearchResult.Error(AppLanguageHolder.strings.subRepoSubdlNoResults)
             }
 
             val items = parsed.subtitles
@@ -267,12 +268,12 @@ class DefaultSubtitleRepository(
                 }
 
             if (items.isEmpty()) {
-                SubtitleSearchResult.Error("SubDL: tidak ada hasil")
+                SubtitleSearchResult.Error(AppLanguageHolder.strings.subRepoSubdlNoResults)
             } else {
                 SubtitleSearchResult.Success(items, SubtitleProvider.SUBDL)
             }
         } catch (e: Exception) {
-            SubtitleSearchResult.Error(e.message ?: "Gagal mencari subtitle di SubDL")
+            SubtitleSearchResult.Error(e.message ?: AppLanguageHolder.strings.subRepoSubdlSearchFailed)
         }
     }
 
@@ -286,7 +287,7 @@ class DefaultSubtitleRepository(
     ): SubtitleSearchResult {
         val rawBase = if (apiKey.isNotEmpty()) wyzieKeyBase else wyzieFreeBase
         val baseHttp = rawBase.toHttpUrlOrNull()
-            ?: return SubtitleSearchResult.Error("Konfigurasi URL Wyzie tidak valid.")
+            ?: return SubtitleSearchResult.Error(AppLanguageHolder.strings.subRepoInvalidWyzieConfig)
 
         val builder = baseHttp.newBuilder()
             .addQueryParameter("id", tmdbId.toString())
@@ -316,16 +317,16 @@ class DefaultSubtitleRepository(
             val (code, body) = executeTextCall(request)
             if (code == 401 || code == 403) {
                 return SubtitleSearchResult.Error(
-                    message = "Wyzie API key tidak valid atau kedaluwarsa ($code)",
+                    message = AppLanguageHolder.strings.subRepoWyzieKeyInvalid(code),
                     isWyzieAuthError = true,
                 )
             }
             if (code !in 200..299) {
-                return SubtitleSearchResult.Error("Wyzie error $code")
+                return SubtitleSearchResult.Error(AppLanguageHolder.strings.subRepoWyzieErr(code))
             }
 
             val entries = runCatching { json.decodeFromString<List<WyzieEntryDto>>(body) }.getOrNull()
-                ?: return SubtitleSearchResult.Error("Respon Wyzie tidak valid")
+                ?: return SubtitleSearchResult.Error(AppLanguageHolder.strings.subRepoInvalidWyzieResp)
 
             val items = entries
                 .filter { !it.url.isNullOrBlank() }
@@ -374,12 +375,12 @@ class DefaultSubtitleRepository(
                 }
 
             if (items.isEmpty()) {
-                SubtitleSearchResult.Error("Wyzie: tidak ada hasil")
+                SubtitleSearchResult.Error(AppLanguageHolder.strings.subRepoWyzieNoResults)
             } else {
                 SubtitleSearchResult.Success(items, SubtitleProvider.WYZIE)
             }
         } catch (e: Exception) {
-            SubtitleSearchResult.Error(e.message ?: "Gagal mencari subtitle di Wyzie")
+            SubtitleSearchResult.Error(e.message ?: AppLanguageHolder.strings.subRepoWyzieSearchFailed)
         }
     }
 
@@ -440,7 +441,7 @@ class DefaultSubtitleRepository(
                         val contentLen = res.body?.contentLength() ?: -1L
                         if (contentLen > SubtitleZipExtractor.MAX_DECOMPRESSED_BYTES) {
                             cont.resumeWithException(
-                                ZipBombException("Ukuran unduhan subtitle melebihi batas 10 MB."),
+                                ZipBombException(AppLanguageHolder.strings.subRepoExceedsLimit),
                             )
                             return
                         }
@@ -459,7 +460,7 @@ class DefaultSubtitleRepository(
                                 total += count
                                 if (total > SubtitleZipExtractor.MAX_DECOMPRESSED_BYTES) {
                                     cont.resumeWithException(
-                                        ZipBombException("Unduhan subtitle melebihi batas 10 MB."),
+                                        ZipBombException(AppLanguageHolder.strings.subRepoExceedsLimit),
                                     )
                                     return
                                 }

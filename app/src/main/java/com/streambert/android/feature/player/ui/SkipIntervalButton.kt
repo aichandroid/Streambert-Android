@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.core.network.ActiveSkipInterval
 import com.streambert.android.core.network.SkipIntervalType
 
@@ -32,6 +33,7 @@ fun SkipIntervalButton(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     AnimatedVisibility(
         visible = activeSkip != null,
@@ -41,8 +43,8 @@ fun SkipIntervalButton(
     ) {
         val current = activeSkip ?: return@AnimatedVisibility
         val label = when (current.type) {
-            SkipIntervalType.INTRO -> "Lewati Intro"
-            SkipIntervalType.OUTRO -> "Lewati Outro"
+            SkipIntervalType.INTRO -> strings.skipIntroBtn
+            SkipIntervalType.OUTRO -> strings.skipOutroBtn
         }
 
         Button(

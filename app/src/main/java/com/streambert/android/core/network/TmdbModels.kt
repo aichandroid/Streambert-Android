@@ -1,5 +1,6 @@
 package com.streambert.android.core.network
 
+import com.streambert.android.core.i18n.AppLanguageHolder
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -38,7 +39,7 @@ data class TmdbMediaItem(
     val displayTitle: String
         get() = title?.takeIf { it.isNotBlank() }
             ?: name?.takeIf { it.isNotBlank() }
-            ?: "Tanpa Judul"
+            ?: AppLanguageHolder.strings.untitled
 
     val resolvedMediaType: String
         get() = mediaType?.takeIf { it.isNotBlank() }
@@ -52,6 +53,12 @@ data class TmdbMediaItem(
 data class TmdbGenre(
     val id: Int,
     val name: String,
+)
+
+@Serializable
+data class TmdbProductionCountry(
+    @SerialName("iso_3166_1") val iso: String = "",
+    val name: String = "",
 )
 
 @Serializable
@@ -76,10 +83,11 @@ data class TmdbMovieDetail(
     val genres: List<TmdbGenre> = emptyList(),
     @SerialName("original_language") val originalLanguage: String? = null,
     @SerialName("origin_country") val originCountry: List<String> = emptyList(),
+    @SerialName("production_countries") val productionCountries: List<TmdbProductionCountry> = emptyList(),
     @SerialName("belongs_to_collection") val belongsToCollection: TmdbCollectionRef? = null,
 ) {
     val displayTitle: String
-        get() = title?.takeIf { it.isNotBlank() } ?: name ?: "Tanpa Judul"
+        get() = title?.takeIf { it.isNotBlank() } ?: name ?: AppLanguageHolder.strings.untitled
 
     val releaseYear: String?
         get() = releaseDate?.take(4)?.takeIf { it.length == 4 }
@@ -126,12 +134,13 @@ data class TmdbTvDetail(
     val genres: List<TmdbGenre> = emptyList(),
     @SerialName("original_language") val originalLanguage: String? = null,
     @SerialName("origin_country") val originCountry: List<String> = emptyList(),
+    @SerialName("production_countries") val productionCountries: List<TmdbProductionCountry> = emptyList(),
     val seasons: List<TmdbSeasonSummary> = emptyList(),
     @SerialName("created_by") val createdBy: List<TmdbCreator> = emptyList(),
     @SerialName("last_episode_to_air") val lastEpisodeToAir: TmdbLastEpisodeToAir? = null,
 ) {
     val displayTitle: String
-        get() = name?.takeIf { it.isNotBlank() } ?: title ?: "Tanpa Judul"
+        get() = name?.takeIf { it.isNotBlank() } ?: title ?: AppLanguageHolder.strings.untitled
 
     val releaseYear: String?
         get() = firstAirDate?.take(4)?.takeIf { it.length == 4 }

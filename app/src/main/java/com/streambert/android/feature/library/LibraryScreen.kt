@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.core.network.TmdbImageUrl
 import com.streambert.android.core.storage.SavedItem
 import com.streambert.android.core.storage.WatchHistoryItem
@@ -74,6 +75,7 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmClearHistory by remember { mutableStateOf(false) }
 
@@ -83,7 +85,7 @@ fun LibraryScreen(
             .background(palette.background),
     ) {
         Text(
-            text = "Pustaka",
+            text = strings.libraryTitle,
             color = palette.text,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
@@ -96,10 +98,15 @@ fun LibraryScreen(
             contentColor = palette.accent2,
         ) {
             LibraryTab.entries.forEach { tab ->
+                val tabLabel = when (tab) {
+                    LibraryTab.WATCHLIST -> strings.libraryTabWatchlist
+                    LibraryTab.CONTINUE -> strings.libraryTabContinue
+                    LibraryTab.HISTORY -> strings.libraryTabHistory
+                }
                 Tab(
                     selected = uiState.selectedTab == tab,
                     onClick = { viewModel.selectTab(tab) },
-                    text = { Text(tab.label, maxLines = 1) },
+                    text = { Text(tabLabel, maxLines = 1) },
                 )
             }
         }
@@ -142,8 +149,8 @@ fun LibraryScreen(
         AlertDialog(
             onDismissRequest = { confirmClearHistory = false },
             containerColor = palette.surface,
-            title = { Text("Hapus Semua Riwayat", color = palette.text) },
-            text = { Text("Semua riwayat tonton Anda akan dihapus dari perangkat.", color = palette.text2) },
+            title = { Text(strings.libraryClearAllHistoryTitle, color = palette.text) },
+            text = { Text(strings.libraryClearAllHistoryBody, color = palette.text2) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -151,12 +158,12 @@ fun LibraryScreen(
                         confirmClearHistory = false
                     },
                 ) {
-                    Text("Hapus", color = palette.accent2)
+                    Text(strings.delete, color = palette.accent2)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmClearHistory = false }) {
-                    Text("Batal", color = palette.text)
+                    Text(strings.cancel, color = palette.text)
                 }
             },
         )
@@ -174,6 +181,7 @@ private fun WatchlistContent(
     onSelectMedia: (String, Int) -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
@@ -183,10 +191,16 @@ private fun WatchlistContent(
         item(key = "sort_row") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(WatchlistSortMode.entries, key = { it.name }) { mode ->
+                    val modeLabel = when (mode) {
+                        WatchlistSortMode.MANUAL -> strings.librarySortManual
+                        WatchlistSortMode.DATE -> strings.librarySortDate
+                        WatchlistSortMode.TITLE -> strings.librarySortTitle
+                        WatchlistSortMode.RATING -> strings.librarySortRating
+                    }
                     FilterChip(
                         selected = sortMode == mode,
                         onClick = { onSortChange(mode) },
-                        label = { Text(mode.label) },
+                        label = { Text(modeLabel) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = palette.accentDim,
                             selectedLabelColor = palette.accent2,
@@ -200,8 +214,8 @@ private fun WatchlistContent(
             item(key = "empty_watchlist") {
                 LibraryEmptyCard(
                     icon = Icons.Rounded.BookmarkBorder,
-                    title = "Watchlist masih kosong",
-                    subtitle = "Ketuk ikon bookmark di halaman Detail untuk menyimpan film atau serial.",
+                    title = strings.libraryEmptyWatchlistTitle,
+                    subtitle = strings.libraryEmptyWatchlistSubtitle,
                 )
             }
         } else {
@@ -234,9 +248,9 @@ private fun WatchlistContent(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             val meta = buildString {
-                                append(if (item.mediaType == "tv") "Serial" else "Film")
+                                append(if (item.mediaType == "tv") strings.seriesLabel else strings.movieLabel)
                                 item.releaseYear?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
-                                if (isRestricted) append(" · Terbatas Usia")
+                                if (isRestricted) append(strings.libraryRestrictedSuffix)
                             }
                             Text(
                                 text = meta,
@@ -261,7 +275,7 @@ private fun WatchlistContent(
                         }
 
                         IconButton(onClick = { onRemove(item.itemKey) }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Hapus bookmark", tint = palette.text3)
+                            Icon(Icons.Rounded.Delete, contentDescription = strings.libraryRemoveBookmark, tint = palette.text3)
                         }
                     }
                 }
@@ -278,6 +292,7 @@ private fun ContinueContent(
     onSelectMedia: (String, Int) -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
@@ -288,8 +303,8 @@ private fun ContinueContent(
             item(key = "empty_continue") {
                 LibraryEmptyCard(
                     icon = Icons.Rounded.PlayArrow,
-                    title = "Belum ada tontonan berlanjut",
-                    subtitle = "Progres video yang belum selesai akan muncul di sini untuk dilanjutkan.",
+                    title = strings.libraryEmptyContinueTitle,
+                    subtitle = strings.libraryEmptyContinueSubtitle,
                 )
             }
         } else {
@@ -320,9 +335,9 @@ private fun ContinueContent(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 val sub = if (item.mediaType == "tv") {
-                                    "S${item.seasonNumber} · E${item.episodeNumber} · ${item.progressPercent}%"
+                                    strings.homeProgressEpisode(item.seasonNumber, item.episodeNumber, item.progressPercent)
                                 } else {
-                                    "${item.progressPercent}% ditonton"
+                                    strings.homeProgressPct(item.progressPercent)
                                 }
                                 Text(text = sub, color = palette.text3, style = MaterialTheme.typography.labelSmall)
                             }
@@ -346,7 +361,7 @@ private fun ContinueContent(
                                     )
                                 },
                             ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = "Lanjutkan", tint = palette.accent2)
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = strings.resume, tint = palette.accent2)
                             }
                         }
                         Spacer(modifier = Modifier.height(6.dp))
@@ -372,6 +387,7 @@ private fun HistoryContent(
     onRequestClearAll: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
@@ -390,7 +406,7 @@ private fun HistoryContent(
                     ) {
                         Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = palette.accent2, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Bersihkan Riwayat", color = palette.accent2)
+                        Text(strings.libraryClearHistoryCta, color = palette.accent2)
                     }
                 }
             }
@@ -400,8 +416,8 @@ private fun HistoryContent(
             item(key = "empty_history") {
                 LibraryEmptyCard(
                     icon = Icons.Rounded.History,
-                    title = "Riwayat tonton kosong",
-                    subtitle = "Film dan serial yang pernah diputar akan tercatat di sini.",
+                    title = strings.libraryEmptyHistoryTitle,
+                    subtitle = strings.libraryEmptyHistorySubtitle,
                 )
             }
         } else {
@@ -434,14 +450,14 @@ private fun HistoryContent(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             val sub = if (item.mediaType == "tv") {
-                                "Terakhir: S${item.lastSeasonNumber} · E${item.lastEpisodeNumber}"
+                                strings.libraryHistoryLast(item.lastSeasonNumber, item.lastEpisodeNumber)
                             } else {
-                                "Film"
+                                strings.movieLabel
                             }
                             Text(text = sub, color = palette.text3, style = MaterialTheme.typography.labelSmall)
                         }
                         IconButton(onClick = { onDeleteOne(item.itemKey) }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Hapus riwayat", tint = palette.text3)
+                            Icon(Icons.Rounded.Delete, contentDescription = strings.libraryRemoveHistory, tint = palette.text3)
                         }
                     }
                 }
@@ -457,6 +473,7 @@ private fun PosterThumbnail(
     isRestricted: Boolean,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val url = TmdbImageUrl.url(posterPath, "w185")
 
     Box(
@@ -487,7 +504,7 @@ private fun PosterThumbnail(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Lock,
-                    contentDescription = "Terbatas usia",
+                    contentDescription = strings.detailAgeRestricted,
                     tint = palette.accent2,
                     modifier = Modifier.size(12.dp),
                 )

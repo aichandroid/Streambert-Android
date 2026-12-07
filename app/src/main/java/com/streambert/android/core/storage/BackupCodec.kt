@@ -1,6 +1,7 @@
 package com.streambert.android.core.storage
 
 import com.streambert.android.core.designsystem.AccentPreset
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.network.TmdbImageUrl
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
@@ -109,10 +110,10 @@ object BackupCodec {
     fun decodeAndFilterBackup(rawText: String): Result<Map<String, JsonElement>> {
         return runCatching {
             val root = rawJson.parseToJsonElement(rawText) as? JsonObject
-                ?: error("Format file backup bukan objek JSON yang valid.")
+                ?: error(AppLanguageHolder.strings.backupInvalidJsonObj)
             val dataObj = when {
                 root.containsKey("data") -> root["data"] as? JsonObject
-                    ?: error("Field 'data' dalam file backup tidak valid.")
+                    ?: error(AppLanguageHolder.strings.backupInvalidDataField)
                 else -> root
             }
             buildMap {
@@ -355,7 +356,7 @@ class DefaultBackupCoordinator(
                 val mediaType = obj["media_type"]?.jsonPrimitive?.contentOrNull ?: "movie"
                 val title = obj["title"]?.jsonPrimitive?.contentOrNull
                     ?: obj["name"]?.jsonPrimitive?.contentOrNull
-                    ?: "Tanpa Judul"
+                    ?: AppLanguageHolder.strings.untitled
                 SavedItem(
                     itemKey = WatchKeyBuilder.mediaKey(mediaType, id),
                     mediaType = mediaType,
@@ -450,7 +451,7 @@ class DefaultBackupCoordinator(
                     ?: return@mapNotNull null
                 val title = obj["title"]?.jsonPrimitive?.contentOrNull
                     ?: obj["name"]?.jsonPrimitive?.contentOrNull
-                    ?: "Media #$tmdbId"
+                    ?: AppLanguageHolder.strings.backupMediaFallback(tmdbId)
                 val seasonNum = obj["lastSeasonNumber"]?.jsonPrimitive?.intOrNull ?: 1
                 val epNum = obj["lastEpisodeNumber"]?.jsonPrimitive?.intOrNull ?: 1
                 WatchHistoryItem(

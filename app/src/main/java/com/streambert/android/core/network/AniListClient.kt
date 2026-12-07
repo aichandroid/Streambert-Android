@@ -21,9 +21,13 @@ fun isAnimeContent(
     genreIds: List<Int>,
     originalLanguage: String?,
     originCountry: List<String>,
+    productionCountries: List<String> = emptyList(),
 ): Boolean {
     val hasAnimation = genreIds.contains(16)
-    return hasAnimation && (originalLanguage == "ja" || originCountry.contains("JP"))
+    val isJapanese = originalLanguage.equals("ja", ignoreCase = true) ||
+        originCountry.any { it.equals("JP", ignoreCase = true) } ||
+        productionCountries.any { it.equals("JP", ignoreCase = true) }
+    return hasAnimation && isJapanese
 }
 
 fun cleanAnilistDescription(desc: String?): String? {

@@ -1,5 +1,6 @@
 package com.streambert.android.feature.subtitles
 
+import com.streambert.android.core.i18n.AppLanguageHolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -43,7 +44,7 @@ object SubtitleZipExtractor {
                     if (ext !in ALLOWED_EXTENSIONS) continue
 
                     if (entry.size > maxOutputBytes) {
-                        throw ZipBombException("Ukuran subtitle terdekompresi melebihi batas aman.")
+                        throw ZipBombException(AppLanguageHolder.strings.zipDecompressLimitExceeded)
                     }
 
                     val out = ByteArrayOutputStream()
@@ -54,7 +55,11 @@ object SubtitleZipExtractor {
                         if (count <= 0) break
                         totalRead += count
                         if (totalRead > maxOutputBytes) {
-                            throw ZipBombException("Arsip ZIP melebihi batas dekompresi ${maxOutputBytes / (1024 * 1024)} MB.")
+                            throw ZipBombException(
+                                AppLanguageHolder.strings.zipArchiveExceedsMb(
+                                    maxOutputBytes / (1024 * 1024),
+                                ),
+                            )
                         }
                         out.write(buffer, 0, count)
                     }

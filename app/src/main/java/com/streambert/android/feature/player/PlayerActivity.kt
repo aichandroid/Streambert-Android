@@ -17,6 +17,7 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.streambert.android.StreambertApp
 import com.streambert.android.core.designsystem.StreambertTheme
+import com.streambert.android.core.i18n.AppLanguageHolder
+import com.streambert.android.core.i18n.LocalAppStrings
+import com.streambert.android.core.i18n.appStringsFor
 import com.streambert.android.core.storage.AppearanceSettings
 import com.streambert.android.feature.player.fallback.WebViewFallbackPlayer
 import com.streambert.android.feature.player.ui.NativePlayerOverlay
@@ -64,6 +68,11 @@ class PlayerActivity : ComponentActivity() {
         setContent {
             val appearance by container.userPreferencesRepository.appearance
                 .collectAsStateWithLifecycle(initialValue = AppearanceSettings())
+            AppLanguageHolder.currentLang = appearance.appLanguage
+            val currentStrings = appStringsFor(appearance.appLanguage)
+            LaunchedEffect(appearance.appLanguage) {
+                AppLanguageHolder.currentLang = appearance.appLanguage
+            }
             val vm: PlayerViewModel = viewModel(
                 factory = container.playerViewModelFactory(args),
             )
@@ -120,11 +129,12 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
 
-            StreambertTheme(
-                themeId = appearance.themeId,
-                accentId = appearance.accentId,
-            ) {
-                Box(
+            CompositionLocalProvider(LocalAppStrings provides currentStrings) {
+                StreambertTheme(
+                    themeId = appearance.themeId,
+                    accentId = appearance.accentId,
+                ) {
+                    Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Black),
@@ -240,6 +250,7 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         }
+        }
     }
 
     override fun onUserLeaveHint() {
@@ -283,7 +294,7 @@ class PlayerActivity : ComponentActivity() {
         if (streamUrl.isNullOrBlank()) {
             Toast.makeText(
                 this,
-                "Stream belum tersedia untuk pemutar eksternal.",
+                AppLanguageHolder.strings.playerNoStreamForExternal,
                 Toast.LENGTH_SHORT,
             ).show()
             return
@@ -308,7 +319,7 @@ class PlayerActivity : ComponentActivity() {
             ExternalPlayerResult.Launched -> Unit
             ExternalPlayerResult.NoPlayerInstalled -> Toast.makeText(
                 this,
-                "Tidak ada pemutar video eksternal terpasang (MPV, VLC, atau MX Player).",
+                AppLanguageHolder.strings.playerNoExternalApp,
                 Toast.LENGTH_LONG,
             ).show()
             is ExternalPlayerResult.InvalidUrl -> Toast.makeText(

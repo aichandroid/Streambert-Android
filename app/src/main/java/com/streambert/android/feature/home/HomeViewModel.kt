@@ -2,6 +2,7 @@ package com.streambert.android.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.network.AgeRatingCatalog
 import com.streambert.android.core.network.AgeRatingProvider
 import com.streambert.android.core.network.TmdbApi
@@ -139,7 +140,7 @@ class HomeViewModel(
                     cur.copy(
                         isLoading = false,
                         isMissingToken = true,
-                        errorMessage = "Token TMDB belum diatur. Tambahkan di menu Setelan untuk memuat katalog.",
+                        errorMessage = AppLanguageHolder.strings.homeErrMissingToken,
                     )
                 }
             } catch (_: TmdbAuthException) {
@@ -147,7 +148,7 @@ class HomeViewModel(
                     cur.copy(
                         isLoading = false,
                         isAuthError = true,
-                        errorMessage = "Token TMDB tidak valid atau kedaluwarsa (401/403).",
+                        errorMessage = AppLanguageHolder.strings.homeErrAuth,
                     )
                 }
             } catch (_: TmdbUnreachableException) {
@@ -155,14 +156,14 @@ class HomeViewModel(
                     cur.copy(
                         isLoading = false,
                         isOffline = true,
-                        errorMessage = "Server TMDB tidak dapat dijangkau. Periksa koneksi internet Anda.",
+                        errorMessage = AppLanguageHolder.strings.homeErrUnreachable,
                     )
                 }
             } catch (e: Exception) {
                 _uiState.update { cur ->
                     cur.copy(
                         isLoading = false,
-                        errorMessage = e.message ?: "Gagal memuat beranda.",
+                        errorMessage = e.message ?: AppLanguageHolder.strings.homeErrFallback,
                     )
                 }
             }

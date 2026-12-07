@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.streambert.android.core.designsystem.AccentPreset
 import com.streambert.android.core.designsystem.ThemePreset
+import com.streambert.android.core.i18n.normalizeAppLanguageCode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -25,13 +26,13 @@ data class AppearanceSettings(
     val compactMode: Boolean = false,
     val fontScale: Float = 1.0f,
     val reduceAnimations: Boolean = false,
-    val appLanguage: String = "id",
+    val appLanguage: String = "en",
 )
 
 enum class AniSkipMode(val id: String, val label: String) {
-    OFF("off", "Mati"),
-    MANUAL("manual", "Tombol Manual"),
-    AUTO("auto", "Lewati Otomatis");
+    OFF("off", "Off"),
+    MANUAL("manual", "Manual Button"),
+    AUTO("auto", "Auto Skip");
 
     companion object {
         fun fromId(id: String?): AniSkipMode =
@@ -141,7 +142,7 @@ class DataStoreUserPreferencesRepository(
             compactMode = prefs[KEY_COMPACT_MODE] ?: false,
             fontScale = (prefs[KEY_FONT_SCALE] ?: 1.0f).coerceIn(0.85f, 1.3f),
             reduceAnimations = prefs[KEY_REDUCE_ANIMATIONS] ?: false,
-            appLanguage = prefs[KEY_APP_LANGUAGE] ?: "id",
+            appLanguage = normalizeAppLanguageCode(prefs[KEY_APP_LANGUAGE]),
         )
     }
 
@@ -207,7 +208,7 @@ class DataStoreUserPreferencesRepository(
     }
 
     override suspend fun setAppLanguage(langCode: String) {
-        dataStore.edit { prefs -> prefs[KEY_APP_LANGUAGE] = langCode }
+        dataStore.edit { prefs -> prefs[KEY_APP_LANGUAGE] = normalizeAppLanguageCode(langCode) }
     }
 
     override suspend fun setWatchedThreshold(seconds: Int) {

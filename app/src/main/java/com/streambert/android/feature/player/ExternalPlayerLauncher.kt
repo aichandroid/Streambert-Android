@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Parcelable
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.feature.player.model.StreamUrlMatcher
 import com.streambert.android.feature.player.model.SubtitleTrack
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -127,7 +128,7 @@ object ExternalPlayerLauncher {
             headers = headers,
             subtitles = subtitles,
             startPositionMs = startPositionMs,
-        ) ?: return ExternalPlayerResult.InvalidUrl("URL stream tidak valid.")
+        ) ?: return ExternalPlayerResult.InvalidUrl(AppLanguageHolder.strings.playerExternalInvalidUrl)
 
         val viewIntent = buildIntent(spec)
         val resolveInfos = context.packageManager.queryIntentActivities(viewIntent, 0)
@@ -135,7 +136,7 @@ object ExternalPlayerLauncher {
             return ExternalPlayerResult.NoPlayerInstalled
         }
 
-        val chooser = Intent.createChooser(viewIntent, "Buka di Pemutar Eksternal").apply {
+        val chooser = Intent.createChooser(viewIntent, AppLanguageHolder.strings.playerOpenExternalTitle).apply {
             if (context !is Activity) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }

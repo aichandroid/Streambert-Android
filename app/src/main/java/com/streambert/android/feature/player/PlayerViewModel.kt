@@ -2,6 +2,7 @@ package com.streambert.android.feature.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.network.ActiveSkipInterval
 import com.streambert.android.core.network.AniSkipApi
 import com.streambert.android.core.network.AniSkipTimings
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -336,7 +338,9 @@ class PlayerViewModel(
                 } else {
                     null
                 },
-                fallbackNotice = "AniSkip: ${next.label}",
+                fallbackNotice = AppLanguageHolder.strings.playerAniSkipToast(
+                    AppLanguageHolder.strings.aniSkipLabel(next),
+                ),
             )
         }
     }
@@ -372,7 +376,7 @@ class PlayerViewModel(
             _uiState.update {
                 it.copy(
                     isSearchingSubtitles = false,
-                    subtitleSearchError = "Layanan subtitle tidak tersedia.",
+                    subtitleSearchError = AppLanguageHolder.strings.playerSubServiceUnavailable,
                 )
             }
             return
@@ -440,7 +444,9 @@ class PlayerViewModel(
                             subtitlesEnabled = true,
                             activeSubtitleUrl = track.url,
                             pendingExternalSubtitle = track,
-                            fallbackNotice = "Subtitle dipasang: ${track.label ?: track.lang}",
+                            fallbackNotice = AppLanguageHolder.strings.playerSubAttached(
+                                track.label ?: track.lang,
+                            ),
                         )
                     }
                 },
@@ -448,7 +454,8 @@ class PlayerViewModel(
                     _uiState.update {
                         it.copy(
                             downloadingSubtitleId = null,
-                            subtitleSearchError = error.message ?: "Gagal mengunduh subtitle.",
+                            subtitleSearchError = error.message
+                                ?: AppLanguageHolder.strings.playerSubDownloadFailed,
                         )
                     }
                 },
@@ -475,9 +482,13 @@ class PlayerViewModel(
         val cur = _uiState.value
         val activeUrl = cur.capturedStream?.url ?: cur.activePlayback?.url ?: return
         val headers = cur.capturedStream?.headers ?: cur.activePlayback?.headers.orEmpty()
-        val subs = cur.capturedSubtitles.ifEmpty {
-            cur.capturedStream?.subtitles ?: cur.activePlayback?.subtitles.orEmpty()
-        }
+        val subs = (
+            cur.capturedSubtitles +
+                cur.capturedStream?.subtitles.orEmpty() +
+                cur.activePlayback?.subtitles.orEmpty()
+            )
+            .filter { it.url.isNotBlank() }
+            .distinctBy { it.url }
 
         viewModelScope.launch {
             val res = repo.enqueueDownload(
@@ -499,12 +510,25 @@ class PlayerViewModel(
                 ),
             )
             res.fold(
-                onSuccess = {
-                    _uiState.update { it.copy(fallbackNotice = "Unduhan dimulai: ${currentArgs.title}") }
+                onSuccess = { record ->
+                    val hasEnglishSub = record.subtitles.any {
+                        it.language.equals("en", ignoreCase = true) ||
+                            it.language.equals("eng", ignoreCase = true) ||
+                            (it.label?.contains("english", ignoreCase = true) == true)
+                    }
+                    val msg = if (hasEnglishSub) {
+                        AppLanguageHolder.strings.playerDownloadStartedWithSub(currentArgs.title)
+                    } else {
+                        AppLanguageHolder.strings.playerDownloadStarted(currentArgs.title)
+                    }
+                    _uiState.update { it.copy(fallbackNotice = msg) }
                 },
                 onFailure = { err ->
                     _uiState.update {
-                        it.copy(fallbackNotice = err.message ?: "Gagal memulai unduhan.")
+                        it.copy(
+                            fallbackNotice = err.message
+                                ?: AppLanguageHolder.strings.playerDownloadStartFailed,
+                        )
                     }
                 },
             )
@@ -541,9 +565,9 @@ class PlayerViewModel(
                     if (autoSkippedTypes.add(candidateSkip.type)) {
                         newPendingSeek = candidateSkip.interval.endMs
                         newSkipNotice = if (candidateSkip.type == SkipIntervalType.INTRO) {
-                            "Melewati Intro"
+                            AppLanguageHolder.strings.playerAutoSkippedIntro
                         } else {
-                            "Melewati Outro"
+                            AppLanguageHolder.strings.playerAutoSkippedOutro
                         }
                     }
                 }
@@ -650,7 +674,7 @@ class PlayerViewModel(
                     _uiState.update {
                         it.copy(
                             isResolving = false,
-                            errorMessage = "Data unduhan offline tidak ditemukan.",
+                            errorMessage = AppLanguageHolder.strings.playerOfflineNotFound,
                         )
                     }
                 } else {
@@ -680,6 +704,37 @@ class PlayerViewModel(
                 return@launch
             }
 
+            if (!manualSourceSelection) {
+                val initialSettings = runCatching { playbackSettingsFlow.firstOrNull() }.getOrNull()
+                if (initialSettings != null) {
+                    if (currentArgs.isAnime) {
+                        val resolvedDub = if (currentArgs.dubMode == "dub" ||
+                            initialSettings.defaultDubMode == "dub"
+                        ) {
+                            "dub"
+                        } else {
+                            "sub"
+                        }
+                        _uiState.update {
+                            it.copy(
+                                selectedSourceId = PlayerSourceRegistry.ANIME_DEFAULT_SOURCE,
+                                dubMode = resolvedDub,
+                            )
+                        }
+                    } else if (initialSettings.defaultSourceId.isNotBlank() &&
+                        initialSettings.defaultSourceId != PlayerSourceRegistry.ANIME_DEFAULT_SOURCE
+                    ) {
+                        _uiState.update { cur ->
+                            if (cur.selectedSourceId == PlayerSourceRegistry.NON_ANIME_DEFAULT_SOURCE) {
+                                cur.copy(selectedSourceId = initialSettings.defaultSourceId)
+                            } else {
+                                cur
+                            }
+                        }
+                    }
+                }
+            }
+
             executeResolution(preferWebMode = preferWebMode, manualSourceSelection = manualSourceSelection)
         }
     }
@@ -690,6 +745,37 @@ class PlayerViewModel(
     ) {
         resolveJob?.cancel()
         resolveJob = viewModelScope.launch {
+            if (!manualSourceSelection) {
+                val initialSettings = runCatching { playbackSettingsFlow.firstOrNull() }.getOrNull()
+                if (initialSettings != null) {
+                    if (currentArgs.isAnime) {
+                        val resolvedDub = if (currentArgs.dubMode == "dub" ||
+                            initialSettings.defaultDubMode == "dub"
+                        ) {
+                            "dub"
+                        } else {
+                            "sub"
+                        }
+                        _uiState.update {
+                            it.copy(
+                                selectedSourceId = PlayerSourceRegistry.ANIME_DEFAULT_SOURCE,
+                                dubMode = resolvedDub,
+                            )
+                        }
+                    } else if (initialSettings.defaultSourceId.isNotBlank() &&
+                        initialSettings.defaultSourceId != PlayerSourceRegistry.ANIME_DEFAULT_SOURCE
+                    ) {
+                        _uiState.update { cur ->
+                            if (cur.selectedSourceId == PlayerSourceRegistry.NON_ANIME_DEFAULT_SOURCE) {
+                                cur.copy(selectedSourceId = initialSettings.defaultSourceId)
+                            } else {
+                                cur
+                            }
+                        }
+                    }
+                }
+            }
+
             executeResolution(preferWebMode = preferWebMode, manualSourceSelection = manualSourceSelection)
         }
     }
@@ -705,7 +791,9 @@ class PlayerViewModel(
         _uiState.update {
             it.copy(
                 isResolving = true,
-                resolvingStageText = "Menyiapkan ${PlayerSourceRegistry.find(sourceId).label}...",
+                resolvingStageText = AppLanguageHolder.strings.playerPreparingSource(
+                    PlayerSourceRegistry.find(sourceId).label,
+                ),
                 activePlayback = null,
                 errorMessage = null,
             )
@@ -737,7 +825,7 @@ class PlayerViewModel(
                 val notice = decision.failoverFromSourceId?.let { fromId ->
                     val fromLabel = PlayerSourceRegistry.find(fromId).label
                     val toLabel = PlayerSourceRegistry.find(decision.sourceId).label
-                    "$fromLabel tidak tersedia, beralih ke $toLabel."
+                    AppLanguageHolder.strings.playerSourceFallback(fromLabel, toLabel)
                 }
                 _uiState.update {
                     it.copy(

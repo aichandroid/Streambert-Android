@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.feature.player.WebViewCleanupHelper
 import com.streambert.android.feature.player.adblock.AdBlockRegistry
 import com.streambert.android.feature.player.adblock.BlockStatsTracker
@@ -115,6 +116,7 @@ fun WebViewFallbackPlayer(
 ) {
     val context = LocalContext.current
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     var barVisible by remember { mutableStateOf(true) }
     var showSourceDialog by remember { mutableStateOf(false) }
@@ -264,7 +266,7 @@ fun WebViewFallbackPlayer(
                                 IconButton(onClick = onBack) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = "Kembali",
+                                        contentDescription = strings.back,
                                         tint = Color.White,
                                     )
                                 }
@@ -277,13 +279,11 @@ fun WebViewFallbackPlayer(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    val meta = buildString {
-                                        append("Mode Web · ")
-                                        append(PlayerSourceRegistry.find(sourceId).label)
-                                        if (!subtitleLine.isNullOrBlank()) {
-                                            append(" · ")
-                                            append(subtitleLine)
-                                        }
+                                    val meta = strings.webFallbackBanner(
+                                        PlayerSourceRegistry.find(sourceId).label,
+                                        subtitleLine.orEmpty(),
+                                    ).let { raw ->
+                                        if (subtitleLine.isNullOrBlank()) raw.removeSuffix(" · ") else raw
                                     }
                                     Text(
                                         text = meta,
@@ -302,7 +302,7 @@ fun WebViewFallbackPlayer(
                                 IconButton(onClick = { webView.reload() }) {
                                     Icon(
                                         imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = "Muat ulang",
+                                        contentDescription = strings.webFallbackReload,
                                         tint = Color.White,
                                     )
                                 }
@@ -327,7 +327,7 @@ fun WebViewFallbackPlayer(
                                     IconButton(onClick = onOpenExternalPlayer) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                            contentDescription = "Buka di Pemutar Eksternal",
+                                            contentDescription = strings.playerExternalPlayer,
                                             tint = Color.White,
                                         )
                                     }
@@ -346,7 +346,7 @@ fun WebViewFallbackPlayer(
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Mode Native", style = MaterialTheme.typography.labelMedium)
+                                    Text(strings.webFallbackNativeMode, style = MaterialTheme.typography.labelMedium)
                                 }
 
                                 TextButton(
@@ -360,13 +360,13 @@ fun WebViewFallbackPlayer(
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Sumber", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                                    Text(strings.webFallbackSourceBtn, color = Color.White, style = MaterialTheme.typography.labelMedium)
                                 }
 
                                 IconButton(onClick = { barVisible = false }) {
                                     Icon(
                                         imageVector = Icons.Rounded.ExpandLess,
-                                        contentDescription = "Sembunyikan kontrol",
+                                        contentDescription = strings.webFallbackHideControls,
                                         tint = Color.White,
                                     )
                                 }
@@ -394,12 +394,12 @@ fun WebViewFallbackPlayer(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ExpandMore,
-                                    contentDescription = "Tampilkan kontrol",
+                                    contentDescription = strings.webFallbackShowControls,
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
-                                    text = if (hasCapturedStream) "Kontrol · Stream Siap" else "Kontrol",
+                                    text = if (hasCapturedStream) strings.webFallbackControlsReady else strings.webFallbackShowControls,
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelSmall,
                                 )

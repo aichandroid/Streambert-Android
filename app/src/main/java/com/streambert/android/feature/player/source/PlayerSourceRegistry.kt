@@ -134,8 +134,8 @@ object PlayerSourceRegistry {
             label = "HiAnime",
             tag = "ANIME",
             isAsyncScraper = true,
-            movieUrlBuilder = { _ -> "https://hianime.at" },
-            tvUrlBuilder = { _, _, _ -> "https://hianime.at" },
+            movieUrlBuilder = { _ -> "https://hianime.fm" },
+            tvUrlBuilder = { _, _, _ -> "https://hianime.fm" },
         ),
     )
 

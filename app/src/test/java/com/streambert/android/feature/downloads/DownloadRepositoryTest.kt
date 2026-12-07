@@ -6,6 +6,9 @@ import com.streambert.android.feature.player.model.SubtitleTrack
 import com.streambert.android.feature.subtitles.DownloadedSubtitleFile
 import com.streambert.android.feature.subtitles.SubtitleProvider
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -194,5 +197,79 @@ class DownloadRepositoryTest {
         assertEquals(1, engine.removeAllCount)
         assertNull(repo.getById("dl_movie_680"))
         assertEquals(0, sidecarDir.listFiles()?.size ?: 0)
+    }
+
+    @Test
+    fun `enqueueDownload downloads remote English subtitles with headers and survives 404 gracefully`() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val vttContent = "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nEnglish line\n"
+            server.enqueue(MockResponse().setResponseCode(200).setBody(vttContent))
+
+            val store = InMemoryDownloadStore()
+            val engine = FakeMediaDownloadEngine()
+            val sidecarDir = tempFolder.newFolder("sidecars_remote")
+            val repo = DownloadRepository(
+                downloadStore = store,
+                engine = engine,
+                sidecarDir = sidecarDir,
+                okHttpClient = OkHttpClient(),
+                clock = { 12_000L },
+            )
+
+            val enUrl = server.url("/subs/english.vtt").toString()
+            val esUrl = server.url("/subs/spanish.vtt").toString()
+            val result = repo.enqueueDownload(
+                EnqueueDownloadRequest(
+                    mediaType = "movie",
+                    tmdbId = 129,
+                    title = "Spirited Away",
+                    streamUrl = server.url("/video/master.m3u8").toString(),
+                    headers = mapOf(
+                        "Referer" to "https://embed.example.test/",
+                        "User-Agent" to "StreambertTestUA",
+                    ),
+                    subtitles = listOf(
+                        SubtitleTrack(url = esUrl, lang = "es", label = "Spanish"),
+                        SubtitleTrack(url = enUrl, lang = "en", label = "English"),
+                        SubtitleTrack(url = server.url("/thumb.jpg").toString(), lang = "unknown", label = "Thumbnails"),
+                    ),
+                ),
+            )
+
+            assertTrue(result.isSuccess)
+            val record = result.getOrThrow()
+            // Should download English track only and skip Spanish & .jpg
+            assertEquals(1, server.requestCount)
+            val recordedReq = server.takeRequest()
+            assertEquals("/subs/english.vtt", recordedReq.path)
+            assertEquals("https://embed.example.test/", recordedReq.getHeader("Referer"))
+            assertEquals("StreambertTestUA", recordedReq.getHeader("User-Agent"))
+            assertEquals(1, record.subtitles.size)
+            assertEquals("en", record.subtitles.first().language)
+            val savedFile = File(record.subtitles.first().filePath)
+            assertTrue(savedFile.exists())
+            assertTrue(savedFile.name.endsWith(".vtt"))
+            assertTrue(savedFile.readText().contains("English line"))
+
+            // 404 on remote subtitle should still succeed for the video download
+            server.enqueue(MockResponse().setResponseCode(404))
+            val missingResult = repo.enqueueDownload(
+                EnqueueDownloadRequest(
+                    mediaType = "movie",
+                    tmdbId = 4935,
+                    title = "Howl's Moving Castle",
+                    streamUrl = server.url("/video/howl.m3u8").toString(),
+                    subtitles = listOf(
+                        SubtitleTrack(url = server.url("/subs/missing-en.vtt").toString(), lang = "en", label = "English"),
+                    ),
+                ),
+            )
+            assertTrue(missingResult.isSuccess)
+            assertEquals(0, missingResult.getOrThrow().subtitles.size)
+        } finally {
+            server.shutdown()
+        }
     }
 }

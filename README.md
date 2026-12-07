@@ -20,7 +20,7 @@ Proyek ini merupakan port Android native yang terinspirasi dan menjaga kompatibi
 ### 1. Pemutar Hybrid (ExoPlayer-First + WebView Sniffer & Fallback)
 - **Media3 ExoPlayer Native**: Memutar stream `.m3u8` (HLS) dan `.mp4` secara native dengan dukungan pemilihan kualitas video, rasio aspek, kunci layar, Picture-in-Picture (PiP), serta kontrol gestur kecerahan/volume dan *double-tap seek*.
 - **Headless Stream Sniffer & Failover**: `WebViewStreamSniffer` mengekstrak URL stream beserta header `Referer`/`User-Agent` secara otomatis di latar belakang, sementara `PersistentFailoverSourceCache` mencatat sumber yang sempat bermasalah agar pemutaran berikutnya lebih cepat.
-- **Resolusi Anime Native**: `HiAnimeScraper` dan klien AniList (`AniListClient`) mengambil aliran media anime (mode Sub/Dub) serta metadata relasi TMDB ke MAL/AniList.
+- **Resolusi Anime Native**: `HiAnimeScraper` dan klien AniList (`AniListClient`) secara bawaan memutar film maupun serial anime melalui HiAnime (mode Sub/Dub) dilengkapi fallback DNS-over-HTTPS (`ResilientDns`) serta metadata relasi TMDB ke MAL/AniList.
 - **Mode Fallback WebView Interaktif**: Jika stream langsung dilindungi tantangan atau belum terdeteksi, pemutar otomatis beralih ke `WebViewFallbackPlayer` lengkap dengan penyuntik skrip situs (`SiteTweaksRegistry`) dan pemblokiran popup.
 
 ### 2. Pemblokir Iklan & Pelacak Bawaan
@@ -29,7 +29,7 @@ Proyek ini merupakan port Android native yang terinspirasi dan menjaga kompatibi
 
 ### 3. Unduhan Offline & Pemutar Media Lokal
 - **Media3 DownloadService**: Mengunduh video `.m3u8` dan `.mp4` di latar belakang melalui `ForegroundService` (`dataSync`) dengan dukungan header sumber, notifikasi progres real-time, aksi jeda/lanjutkan, serta hapus satuan atau hapus semua unduhan.
-- **Pemutaran Mode Pesawat**: File hasil unduhan serta subtitle *sidecar* tersimpan lokal di penyimpanan internal aplikasi dan dapat diputar penuh tanpa koneksi internet dengan resume posisi terakhir.
+- **Pemutaran Mode Pesawat**: File hasil unduhan serta subtitle *sidecar* (termasuk pengunduhan otomatis subtitle bahasa Inggris dari sumber saat mengunduh video) tersimpan lokal di penyimpanan internal aplikasi dan dapat diputar penuh tanpa koneksi internet dengan resume posisi terakhir.
 - **Pemindai Folder Lokal (SAF)**: Memindai berkas video lokal (`.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`, `.m4v`, `.ts`, `.m2ts`) lewat Storage Access Framework (SAF) dan membaca durasi video via `MediaMetadataRetriever`.
 
 ### 4. Penjelajahan Katalog, Pencarian & Detail
@@ -46,7 +46,7 @@ Proyek ini merupakan port Android native yang terinspirasi dan menjaga kompatibi
 - **Filter Batas Usia 9 Negara**: `AgeRatingRepository` memetakan sertifikasi resmi untuk `US`, `DE`, `GB`, `FR`, `AU`, `NZ`, `BR`, `CA`, dan `JP`, menandai konten melampaui batas usia dengan lencana kunci, dan menyaringnya dari rekomendasi Home.
 
 ### 7. Pengaturan Lengkap, Backup JSON & Background Workers
-- **Tampilan & Multi-Bahasa**: Tersedia 5 preset tema (Dark, AMOLED, Mocha, Slate, Light), 6 warna aksen, pengaturan skala font (`0.85x` sampai `1.30x`), mode ringkas (*compact mode*), kurangi animasi, bahasa antarmuka (`id`, `en`, `de`) via `AppCompatDelegate.setApplicationLocales`, serta bahasa metadata TMDB yang otomatis membersihkan cache saat diganti.
+- **Tampilan & Multi-Bahasa**: Tersedia 5 preset tema (Dark, AMOLED, Mocha, Slate, Light), 6 warna aksen, pengaturan skala font (`0.85x` sampai `1.30x`), mode ringkas (*compact mode*), kurangi animasi, bahasa antarmuka (`en`, `id`, bawaan bahasa Inggris) yang diterapkan penuh di seluruh layar serta `AppCompatDelegate.setApplicationLocales`, dan bahasa metadata TMDB yang otomatis membersihkan cache saat diganti.
 - **Penyimpanan Kunci Terenkripsi**: Token TMDB, SubDL API key, dan Wyzie API key dienkripsi menggunakan Google Tink AEAD (`TinkSecureKeyStore`).
 - **Backup & Restore JSON Kompatibel Desktop**: `BackupCodec` memakai skema `BACKUP_KEYS` yang identik (35 kunci) dengan [backup.js](https://github.com/truelockmc/streambert/blob/main/src/utils/backup.js) di versi desktop sehingga berkas backup JSON dapat ditukar lintas perangkat via SAF (tanpa menyertakan API key rahasia).
 - **WorkManager Latar Belakang**: `ScheduledBackupWorker` menulis backup berkala (harian/mingguan/bulanan) ke folder SAF dan memangkas file lama sesuai `keepCount`; `NewEpisodeCheckWorker` memeriksa episode terbaru pada Watchlist setiap 12 jam dan mengirim notifikasi lokal.

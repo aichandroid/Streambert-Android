@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.feature.player.model.SubtitleTrack
 import com.streambert.android.feature.player.source.HiAnimeScraper
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,7 +102,8 @@ class ExoPlayerController(
                 it.copy(
                     isPlaying = false,
                     isBuffering = false,
-                    playerError = error.localizedMessage ?: "Gagal memutar video (${error.errorCodeName})",
+                    playerError = error.localizedMessage
+                        ?: AppLanguageHolder.strings.playerErrorCode(error.errorCodeName),
                 )
             }
         }

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.feature.player.AutoplayState
 
 @Composable
@@ -42,6 +43,7 @@ fun AutoplayNextOverlay(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     AnimatedVisibility(
         visible = state is AutoplayState.Countdown,
@@ -64,9 +66,9 @@ fun AutoplayNextOverlay(
             ) {
                 Text(
                     text = if (countdown.isManualOnly) {
-                        "Episode Berikutnya Siap"
+                        strings.autoplayTitle
                     } else {
-                        "Memutar episode berikutnya dalam ${countdown.secondsRemaining} detik"
+                        strings.autoplayCountdown(countdown.secondsRemaining)
                     },
                     color = palette.accent2,
                     style = MaterialTheme.typography.labelMedium,
@@ -74,7 +76,7 @@ fun AutoplayNextOverlay(
                 )
 
                 Text(
-                    text = "S${next.seasonNumber} · E${next.episodeNumber} · ${next.title}",
+                    text = strings.autoplayEpSub(next.seasonNumber, next.episodeNumber, next.title),
                     color = Color.White,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
@@ -99,7 +101,7 @@ fun AutoplayNextOverlay(
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Batal", color = Color.White)
+                        Text(strings.cancel, color = Color.White)
                     }
                     Button(
                         onClick = onPlayNow,
@@ -115,7 +117,7 @@ fun AutoplayNextOverlay(
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Putar Sekarang", maxLines = 1)
+                        Text(strings.autoplayPlayNow, maxLines = 1)
                     }
                 }
             }

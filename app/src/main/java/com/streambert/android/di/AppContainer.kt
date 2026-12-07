@@ -14,6 +14,7 @@ import com.streambert.android.core.network.DefaultAgeRatingRepository
 import com.streambert.android.core.network.OkHttpAniListClient
 import com.streambert.android.core.network.OkHttpAniSkipClient
 import com.streambert.android.core.network.OkHttpTmdbClient
+import com.streambert.android.core.network.ResilientDns
 import com.streambert.android.core.network.TmdbApi
 import com.streambert.android.core.storage.BackupCoordinator
 import com.streambert.android.core.storage.DataStoreUserPreferencesRepository
@@ -77,8 +78,13 @@ import java.util.concurrent.TimeUnit
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
+    val resilientDns: ResilientDns by lazy {
+        ResilientDns()
+    }
+
     val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .dns(resilientDns)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
@@ -129,6 +135,7 @@ class AppContainer(context: Context) {
             downloadStore = downloadStore,
             engine = Media3DownloadEngine(appContext, downloadManagerHolder),
             sidecarDir = downloadManagerHolder.sidecarSubtitleDir,
+            okHttpClient = okHttpClient,
         )
     }
 
@@ -194,6 +201,7 @@ class AppContainer(context: Context) {
         HiAnimeScraper(
             client = okHttpClient,
             aniListApi = aniListApi,
+            dnsResolver = { host -> resilientDns.lookup(host) },
         )
     }
 

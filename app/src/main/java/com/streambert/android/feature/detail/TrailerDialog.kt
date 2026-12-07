@@ -59,6 +59,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.feature.player.WebViewCleanupHelper
 import com.streambert.android.feature.player.adblock.AdBlockRegistry
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -134,6 +135,7 @@ fun TrailerDialog(
 ) {
     val context = LocalContext.current
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val instances = remember(preferredInvidiousBase) {
         TrailerInvidiousRegistry.buildOrderedInstances(preferredInvidiousBase)
     }
@@ -141,7 +143,7 @@ fun TrailerDialog(
     var instanceIndex by remember(trailerKey, instances) { mutableIntStateOf(0) }
     var isLoading by remember(trailerKey, instances) { mutableStateOf(true) }
     var allFailed by remember(trailerKey, instances) { mutableStateOf(false) }
-    var statusText by remember(trailerKey, instances) { mutableStateOf("Memuat trailer...") }
+    var statusText by remember(trailerKey, instances) { mutableStateOf(strings.detailLoadingTrailer) }
     val loadGeneration = remember { AtomicInteger(0) }
 
     val webView = remember(context) {
@@ -167,12 +169,12 @@ fun TrailerDialog(
         if (next >= instances.size) {
             isLoading = false
             allFailed = true
-            statusText = "Semua instance Invidious gagal diakses. Coba buka di browser."
+            statusText = strings.detailTrailerAllFailed
         } else {
             isLoading = true
             allFailed = false
             val hostLabel = instances[next].removePrefix("https://").removePrefix("http://")
-            statusText = "Mencoba $hostLabel..."
+            statusText = strings.detailTrailerTrying(hostLabel)
             instanceIndex = next
         }
     }
@@ -226,7 +228,7 @@ fun TrailerDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "$title · Trailer",
+                        text = strings.detailTrailerTitle(title),
                         color = palette.text,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
@@ -245,14 +247,14 @@ fun TrailerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                contentDescription = "Buka di Browser",
+                                contentDescription = strings.detailOpenInBrowser,
                                 tint = palette.text,
                             )
                         }
                         IconButton(onClick = onDismiss) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Tutup",
+                                contentDescription = strings.close,
                                 tint = palette.text,
                             )
                         }
@@ -297,13 +299,13 @@ fun TrailerDialog(
                                         onClick = {
                                             allFailed = false
                                             isLoading = true
-                                            statusText = "Memuat trailer..."
+                                            statusText = strings.detailLoadingTrailer
                                             instanceIndex = 0
                                         },
                                     ) {
                                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Coba Lagi")
+                                        Text(strings.retry)
                                     }
                                     Button(
                                         onClick = {
@@ -318,7 +320,7 @@ fun TrailerDialog(
                                             contentColor = Color.White,
                                         ),
                                     ) {
-                                        Text("Buka di Browser")
+                                        Text(strings.detailOpenInBrowser)
                                     }
                                 }
                             } else {

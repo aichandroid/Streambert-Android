@@ -2,6 +2,9 @@ package com.streambert.android.feature.player.source
 
 import com.streambert.android.core.network.AniListApi
 import com.streambert.android.core.network.SsrfGuard
+import com.streambert.android.feature.player.model.SubtitleTrack
+import com.streambert.android.feature.player.model.SubtitleUrlLangExtractor
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -42,12 +45,14 @@ data class HiAnimeEpisode(
 data class ParsedEmbedConfig(
     val masterUrl: String,
     val subtitleUrl: String? = null,
+    val subtitles: List<SubtitleTrack> = emptyList(),
 )
 
 data class HiAnimeStreamResult(
     val masterUrl: String,
     val referer: String,
     val subtitleUrl: String? = null,
+    val subtitles: List<SubtitleTrack> = emptyList(),
     val malId: Int? = null,
     val matchedTitle: String,
     val sourceName: String = HiAnimeScraper.SERVER_NAME,
@@ -72,14 +77,17 @@ class HiAnimeScraper(
     private val baseUrl: String = DEFAULT_BASE_URL,
     private val dnsResolver: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
     private val clock: () -> Long = System::currentTimeMillis,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val fallbackBaseUrls: List<String> = if (baseUrl == DEFAULT_BASE_URL) FALLBACK_BASE_URLS else emptyList(),
 ) : AnimeStreamResolver {
     private val noRedirectClient = client.newBuilder()
         .followRedirects(false)
         .followSslRedirects(false)
         .build()
 
+    private data class FoundShow(val hit: HiAnimeSearchHit, val rootUrl: String)
     private data class CachedEpisodes(val ts: Long, val episodes: List<HiAnimeEpisode>)
-    private data class CachedShow(val ts: Long, val show: HiAnimeSearchHit)
+    private data class CachedShow(val ts: Long, val found: FoundShow)
 
     private val episodeCache = ConcurrentHashMap<String, CachedEpisodes>()
     private val showCache = ConcurrentHashMap<String, CachedShow>()
@@ -91,59 +99,63 @@ class HiAnimeScraper(
         isMovie: Boolean,
         dubMode: String,
         onStage: (HiAnimeStage) -> Unit,
-    ): Result<HiAnimeStreamResult> = runCatching {
-        val cleanInput = title.trim()
-        require(cleanInput.isNotEmpty()) { "Missing title" }
+    ): Result<HiAnimeStreamResult> = withContext(ioDispatcher) {
+        runCatching {
+            val cleanInput = title.trim()
+            require(cleanInput.isNotEmpty()) { "Missing title" }
 
-        val season = seasonNumber.coerceAtLeast(1)
-        val epNum = episodeNumber.coerceAtLeast(1)
-        val mode = if (dubMode == "dub") "dub" else "sub"
+            val season = seasonNumber.coerceAtLeast(1)
+            val epNum = episodeNumber.coerceAtLeast(1)
+            val mode = if (dubMode == "dub") "dub" else "sub"
 
-        onStage(HiAnimeStage.SEARCH)
+            onStage(HiAnimeStage.SEARCH)
 
-        val anilistInfo = if (isMovie) {
-            SeasonTitleInfo(title = cleanInput)
-        } else {
-            resolveSeasonTitle(cleanInput, season)
-        }
-
-        var searchTitle = anilistInfo.title
-        var adjustedEp = epNum
-        if (!isMovie && anilistInfo.episodes != null && epNum > anilistInfo.episodes && anilistInfo.nextTitle != null) {
-            adjustedEp = epNum - anilistInfo.episodes
-            searchTitle = anilistInfo.nextTitle
-        }
-
-        val candidates = linkedSetOf<String>().apply {
-            add(searchTitle)
-            add(sanitizeTitle(searchTitle))
-            if (anilistInfo.romaji != null && searchTitle == anilistInfo.title) {
-                add(anilistInfo.romaji)
+            val anilistInfo = if (isMovie) {
+                SeasonTitleInfo(title = cleanInput)
+            } else {
+                resolveSeasonTitle(cleanInput, season)
             }
-            if (anilistInfo.nextRomaji != null && searchTitle == anilistInfo.nextTitle) {
-                add(anilistInfo.nextRomaji)
+
+            var searchTitle = anilistInfo.title
+            var adjustedEp = epNum
+            if (!isMovie && anilistInfo.episodes != null && epNum > anilistInfo.episodes && anilistInfo.nextTitle != null) {
+                adjustedEp = epNum - anilistInfo.episodes
+                searchTitle = anilistInfo.nextTitle
             }
-            add(cleanInput)
-            add(sanitizeTitle(cleanInput))
-        }.filter { it.isNotBlank() }
 
-        val show = findShow(candidates)
-            ?: throw IllegalStateException("No results for: $searchTitle")
+            val candidates = linkedSetOf<String>().apply {
+                add(searchTitle)
+                add(sanitizeTitle(searchTitle))
+                if (anilistInfo.romaji != null && searchTitle == anilistInfo.title) {
+                    add(anilistInfo.romaji)
+                }
+                if (anilistInfo.nextRomaji != null && searchTitle == anilistInfo.nextTitle) {
+                    add(anilistInfo.nextRomaji)
+                }
+                add(cleanInput)
+                add(sanitizeTitle(cleanInput))
+            }.filter { it.isNotBlank() }
 
-        onStage(HiAnimeStage.EPISODES)
-        val episodes = fetchEpisodesCached(show.id)
-        if (episodes.isEmpty()) {
-            throw IllegalStateException("No episodes found for: ${show.title}")
+            val found = findShow(candidates)
+                ?: throw IllegalStateException("No results for: $searchTitle")
+            val show = found.hit
+            val activeRoot = found.rootUrl
+
+            onStage(HiAnimeStage.EPISODES)
+            val episodes = fetchEpisodesCached(show.id, activeRoot)
+            if (episodes.isEmpty()) {
+                throw IllegalStateException("No episodes found for: ${show.title}")
+            }
+
+            val wantedNumber = if (isMovie) "1" else adjustedEp.toString()
+            val episode = episodes.firstOrNull { it.number == wantedNumber }
+                ?: episodes.firstOrNull { it.number.toDoubleOrNull() == wantedNumber.toDoubleOrNull() }
+                ?: (if (isMovie) episodes.firstOrNull() else null)
+                ?: throw IllegalStateException("Episode $wantedNumber not found")
+
+            onStage(HiAnimeStage.STREAM)
+            fetchEpisodeStream(episode.epId, mode, show.title, activeRoot)
         }
-
-        val wantedNumber = if (isMovie) "1" else adjustedEp.toString()
-        val episode = episodes.firstOrNull { it.number == wantedNumber }
-            ?: episodes.firstOrNull { it.number.toDoubleOrNull() == wantedNumber.toDoubleOrNull() }
-            ?: (if (isMovie) episodes.firstOrNull() else null)
-            ?: throw IllegalStateException("Episode $wantedNumber not found")
-
-        onStage(HiAnimeStage.STREAM)
-        fetchEpisodeStream(episode.epId, mode, show.title)
     }
 
     private data class SeasonTitleInfo(
@@ -190,7 +202,7 @@ class HiAnimeScraper(
         )
     }
 
-    private suspend fun findShow(candidates: List<String>): HiAnimeSearchHit? {
+    private suspend fun findShow(candidates: List<String>): FoundShow? {
         val seenNorm = LinkedHashSet<String>()
         val unique = candidates.filter { c ->
             val n = normalizeTitle(c)
@@ -198,36 +210,65 @@ class HiAnimeScraper(
         }
         if (unique.isEmpty()) return null
 
-        val cacheKey = seenNorm.joinToString("|")
+        val candidateRoots = (listOf(baseUrl) + fallbackBaseUrls)
+            .map { it.trim().trimEnd('/') }
+            .filter { it.isNotBlank() }
+            .distinct()
+        val cacheKey = "${candidateRoots.firstOrNull().orEmpty()}|${seenNorm.joinToString("|")}"
         val now = clock()
         showCache[cacheKey]?.let { hit ->
-            if (now - hit.ts < SHOW_LOOKUP_TTL_MS) return hit.show
+            if (now - hit.ts < SHOW_LOOKUP_TTL_MS) return hit.found
         }
 
-        var fallback: HiAnimeSearchHit? = null
-        var exact: HiAnimeSearchHit? = null
+        var chosen: FoundShow? = null
+        var anyHttpSuccess = false
+        var lastError: Throwable? = null
 
-        for (candidate in unique) {
-            val encoded = URLEncoder.encode(candidate, StandardCharsets.UTF_8.name())
-            val html = try {
-                httpGet("$baseUrl/search?keyword=$encoded", accept = "text/html")
-            } catch (e: CloudflareBlockedException) {
-                throw e
-            } catch (_: Exception) {
-                continue
-            }
-            val hits = parseSearchResults(html)
-            if (hits.isEmpty()) continue
+        for (root in candidateRoots) {
+            var rootFallback: HiAnimeSearchHit? = null
+            var rootExact: HiAnimeSearchHit? = null
+            var rootReachable = false
 
-            exact = hits.firstOrNull { r ->
-                seenNorm.contains(normalizeTitle(r.title)) ||
-                    (r.jname != null && seenNorm.contains(normalizeTitle(r.jname)))
+            for (candidate in unique) {
+                val encoded = URLEncoder.encode(candidate, StandardCharsets.UTF_8.name())
+                val html = try {
+                    httpGet("$root/search?keyword=$encoded", accept = "text/html")
+                } catch (e: CloudflareBlockedException) {
+                    lastError = e
+                    break
+                } catch (e: Exception) {
+                    lastError = e
+                    continue
+                }
+                rootReachable = true
+                anyHttpSuccess = true
+
+                val hits = parseSearchResults(html)
+                if (hits.isEmpty()) continue
+
+                rootExact = hits.firstOrNull { r ->
+                    seenNorm.contains(normalizeTitle(r.title)) ||
+                        (r.jname != null && seenNorm.contains(normalizeTitle(r.jname)))
+                }
+                if (rootExact != null) break
+                if (rootFallback == null) rootFallback = hits.first()
             }
-            if (exact != null) break
-            if (fallback == null) fallback = hits.first()
+
+            val hit = rootExact ?: rootFallback
+            if (hit != null) {
+                chosen = FoundShow(hit = hit, rootUrl = root)
+                break
+            }
+            if (rootReachable) {
+                // Mirror ini bisa diakses dan tidak memblokir, tidak perlu jatuh ke mirror berikutnya hanya untuk 0 hasil.
+                break
+            }
         }
 
-        val chosen = exact ?: fallback
+        if (chosen == null && !anyHttpSuccess && lastError != null) {
+            throw lastError
+        }
+
         if (chosen != null) {
             if (showCache.size > 200) {
                 showCache.keys.firstOrNull()?.let { showCache.remove(it) }
@@ -237,20 +278,21 @@ class HiAnimeScraper(
         return chosen
     }
 
-    private suspend fun fetchEpisodesCached(showId: String): List<HiAnimeEpisode> {
+    private suspend fun fetchEpisodesCached(showId: String, rootUrl: String): List<HiAnimeEpisode> {
         val now = clock()
-        episodeCache[showId]?.let { hit ->
+        val cacheKey = "$rootUrl|$showId"
+        episodeCache[cacheKey]?.let { hit ->
             if (now - hit.ts < EPISODE_CACHE_TTL_MS) return hit.episodes
         }
         val numericId = showId.substringAfterLast('-')
         require(numericId.matches(Regex("^\\d+$"))) { "Invalid show id" }
         val body = httpGet(
-            "${baseUrl.trimEnd('/')}/api/theme/episode/list/$numericId",
-            referer = "${baseUrl.trimEnd('/')}/",
+            "$rootUrl/api/theme/episode/list/$numericId",
+            referer = "$rootUrl/",
         )
         val episodes = parseEpisodeList(body, showId)
         if (episodes.isNotEmpty()) {
-            episodeCache[showId] = CachedEpisodes(clock(), episodes)
+            episodeCache[cacheKey] = CachedEpisodes(clock(), episodes)
         }
         return episodes
     }
@@ -259,11 +301,11 @@ class HiAnimeScraper(
         epId: String,
         mode: String,
         matchedTitle: String,
+        rootUrl: String,
     ): HiAnimeStreamResult {
-        val root = baseUrl.trimEnd('/')
         val serversBody = httpGet(
-            "$root/api/theme/episode/servers?episodeId=$epId",
-            referer = "$root/",
+            "$rootUrl/api/theme/episode/servers?episodeId=$epId",
+            referer = "$rootUrl/",
         )
         val hash = extractServerHash(serversBody, mode)
             ?: throw IllegalStateException("No $SERVER_NAME server for $mode")
@@ -286,6 +328,7 @@ class HiAnimeScraper(
             masterUrl = cfg.masterUrl,
             referer = referer,
             subtitleUrl = cfg.subtitleUrl,
+            subtitles = cfg.subtitles,
             malId = malId,
             matchedTitle = matchedTitle,
         )
@@ -296,7 +339,7 @@ class HiAnimeScraper(
         referer: String? = null,
         accept: String = "*/*",
         hops: Int = 0,
-    ): String = withContext(Dispatchers.IO) {
+    ): String = withContext(ioDispatcher) {
         SsrfGuard.assertPublicUrl(urlStr, dnsResolver)
 
         val builder = Request.Builder()
@@ -344,7 +387,8 @@ class HiAnimeScraper(
     }
 
     companion object {
-        const val DEFAULT_BASE_URL = "https://hianime.at"
+        const val DEFAULT_BASE_URL = "https://hianime.fm"
+        val FALLBACK_BASE_URLS: List<String> = listOf("https://hianime.at")
         const val SERVER_NAME = "ZokoAnime"
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -438,13 +482,50 @@ class HiAnimeScraper(
                 ?.trim()
         }
 
+        private fun inferSubtitleLang(
+            label: String?,
+            rawLang: String?,
+            url: String,
+        ): String {
+            val candidate = (rawLang?.takeIf { it.isNotBlank() } ?: label)?.trim()?.lowercase().orEmpty()
+            return when {
+                candidate == "en" || candidate == "eng" || candidate.startsWith("en-") ||
+                    candidate.startsWith("english") -> "en"
+                candidate == "id" || candidate == "ind" || candidate == "in" ||
+                    candidate.startsWith("id-") || candidate.startsWith("indonesian") -> "id"
+                candidate.matches(Regex("^[a-z]{2,3}(-[a-z]{2})?$")) -> candidate
+                else -> SubtitleUrlLangExtractor.extract(url)
+            }
+        }
+
+        private fun isEnglishTrack(track: SubtitleTrack): Boolean {
+            val lang = track.lang.lowercase()
+            val label = track.label?.lowercase().orEmpty()
+            return lang == "en" || lang == "eng" || lang.startsWith("en-") ||
+                label.startsWith("english") || label.contains("english")
+        }
+
+        private fun isThumbnailSubtitleEntry(
+            kind: String?,
+            label: String?,
+            url: String,
+        ): Boolean {
+            if (kind.equals("thumbnails", ignoreCase = true)) return true
+            val labelLower = label?.lowercase().orEmpty()
+            if (labelLower.contains("thumb") || labelLower.contains("sprite")) return true
+            val pathLower = url.substringBefore('?').substringBefore('#').lowercase()
+            return pathLower.endsWith(".jpg") || pathLower.endsWith(".jpeg") ||
+                pathLower.endsWith(".png") || pathLower.endsWith(".webp")
+        }
+
         fun parseEmbedConfig(embedHtml: String): ParsedEmbedConfig {
             val blobMatch = EMBED_BLOB_REGEX.find(embedHtml)
                 ?: throw IllegalStateException("Embed config not found")
             val jsonText = deobfuscateBlob(blobMatch.groupValues[1])
 
             var masterUrl: String? = null
-            var subtitleUrl: String? = null
+            var fallbackSubUrl: String? = null
+            val parsedEntries = mutableListOf<Pair<SubtitleTrack, Boolean>>()
 
             val parsedRoot = runCatching { Json.parseToJsonElement(jsonText) }.getOrNull()
             if (parsedRoot != null) {
@@ -466,24 +547,75 @@ class HiAnimeScraper(
                 }
                 masterUrl = findM3u8(parsedRoot)
                 val subs = (parsedRoot as? JsonObject)?.get("subtitles") as? JsonArray
-                subtitleUrl = subs?.firstNotNullOfOrNull { item ->
-                    val obj = item as? JsonObject ?: return@firstNotNullOfOrNull null
+                subs?.forEach { item ->
+                    val obj = item as? JsonObject ?: return@forEach
+                    val rawSrc = (obj["src"] as? JsonPrimitive)?.contentOrNull
+                        ?.replace("\\/", "/")
+                        ?.trim()
+                        ?.takeIf(String::isNotBlank)
+                        ?: return@forEach
+                    val kind = (obj["kind"] as? JsonPrimitive)?.contentOrNull
+                    val label = (obj["label"] as? JsonPrimitive)?.contentOrNull
+                        ?.trim()
+                        ?.takeIf(String::isNotBlank)
+                    if (isThumbnailSubtitleEntry(kind, label, rawSrc)) return@forEach
+
+                    val rawLang = ((obj["lang"] ?: obj["srclang"]) as? JsonPrimitive)?.contentOrNull
                     val isDef = (obj["default"] as? JsonPrimitive)?.booleanOrNull == true
-                    if (isDef) (obj["src"] as? JsonPrimitive)?.contentOrNull else null
+                    val inferredLang = inferSubtitleLang(label = label, rawLang = rawLang, url = rawSrc)
+                    parsedEntries.add(
+                        SubtitleTrack(
+                            url = rawSrc,
+                            lang = inferredLang,
+                            label = label ?: inferredLang.uppercase(),
+                        ) to isDef,
+                    )
                 }
             } else {
                 masterUrl = Regex(""""src":"([^"]*\.m3u8[^"]*)"""").find(jsonText)?.groupValues?.get(1)
                 val subChunk = jsonText.split(Regex("""\},\s*\{"""))
                     .firstOrNull { it.contains(""""default":true""") && it.contains(""""src":"""") }
-                subtitleUrl = subChunk?.let {
+                fallbackSubUrl = subChunk?.let {
                     Regex(""""src":"([^"]*)"""").find(it)?.groupValues?.get(1)
                 }
             }
 
             val finalMaster = masterUrl?.replace("\\/", "/")?.takeIf(String::isNotBlank)
                 ?: throw IllegalStateException("No m3u8 source in embed config")
-            val finalSub = subtitleUrl?.replace("\\/", "/")?.takeIf(String::isNotBlank)
-            return ParsedEmbedConfig(masterUrl = finalMaster, subtitleUrl = finalSub)
+
+            val sortedTracks = parsedEntries
+                .sortedWith(
+                    compareBy<Pair<SubtitleTrack, Boolean>>(
+                        { (track, _) -> if (isEnglishTrack(track)) 0 else 1 },
+                        { (_, isDef) -> if (isDef) 0 else 1 },
+                    ),
+                )
+                .map { it.first }
+                .distinctBy { it.url }
+
+            val tracks = if (sortedTracks.isNotEmpty()) {
+                sortedTracks
+            } else {
+                val cleanSub = fallbackSubUrl?.replace("\\/", "/")?.takeIf(String::isNotBlank)
+                if (cleanSub != null) {
+                    listOf(
+                        SubtitleTrack(
+                            url = cleanSub,
+                            lang = SubtitleUrlLangExtractor.extract(cleanSub),
+                            label = "Default",
+                        ),
+                    )
+                } else {
+                    emptyList()
+                }
+            }
+
+            val finalSub = tracks.firstOrNull()?.url
+            return ParsedEmbedConfig(
+                masterUrl = finalMaster,
+                subtitleUrl = finalSub,
+                subtitles = tracks,
+            )
         }
     }
 }

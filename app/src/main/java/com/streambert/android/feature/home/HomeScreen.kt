@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.streambert.android.core.designsystem.LocalStreambertPalette
 import com.streambert.android.core.designsystem.MediaPosterCard
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.core.network.TmdbImageUrl
 import com.streambert.android.core.network.TmdbMediaItem
 import com.streambert.android.core.storage.HomeRowIds
@@ -66,6 +67,7 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     when {
         uiState.isLoading -> {
@@ -124,7 +126,7 @@ fun HomeScreen(
                         HomeRowIds.RECOMMENDED -> if (uiState.recommendedForYou.isNotEmpty()) {
                             item(key = "recommended_for_you") {
                                 MediaCarouselSection(
-                                    title = "Rekomendasi Untuk Anda",
+                                    title = strings.homeRecommended,
                                     items = uiState.recommendedForYou,
                                     onSelectMedia = onSelectMedia,
                                 )
@@ -134,7 +136,7 @@ fun HomeScreen(
                         HomeRowIds.TRENDING_MOVIES -> if (uiState.trendingMovies.isNotEmpty()) {
                             item(key = "trending_movies") {
                                 MediaCarouselSection(
-                                    title = "Film Populer",
+                                    title = strings.homePopularMovies,
                                     items = uiState.trendingMovies,
                                     onSelectMedia = onSelectMedia,
                                 )
@@ -144,7 +146,7 @@ fun HomeScreen(
                         HomeRowIds.TRENDING_TV -> if (uiState.trendingTv.isNotEmpty()) {
                             item(key = "trending_tv") {
                                 MediaCarouselSection(
-                                    title = "Serial Populer",
+                                    title = strings.homePopularTv,
                                     items = uiState.trendingTv,
                                     onSelectMedia = onSelectMedia,
                                 )
@@ -154,7 +156,7 @@ fun HomeScreen(
                         HomeRowIds.TOP_RATED -> if (uiState.topRated.isNotEmpty()) {
                             item(key = "top_rated") {
                                 MediaCarouselSection(
-                                    title = "Rating Tertinggi",
+                                    title = strings.homeTopRated,
                                     items = uiState.topRated,
                                     onSelectMedia = onSelectMedia,
                                 )
@@ -173,6 +175,7 @@ private fun HeroBanner(
     onSelect: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val backdropUrl = TmdbImageUrl.url(hero.backdropPath ?: hero.posterPath, "w1280")
 
     Box(
@@ -212,7 +215,7 @@ private fun HeroBanner(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "SEDANG TREN",
+                text = strings.homeTrendingBadge,
                 color = palette.accent2,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
@@ -258,7 +261,7 @@ private fun HeroBanner(
                     )
                 }
                 Text(
-                    text = if (hero.resolvedMediaType == "tv") "Serial" else "Film",
+                    text = if (hero.resolvedMediaType == "tv") strings.seriesLabel else strings.movieLabel,
                     color = palette.text3,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -292,7 +295,7 @@ private fun HeroBanner(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Tonton", fontWeight = FontWeight.SemiBold)
+                    Text(strings.homeWatchNow, fontWeight = FontWeight.SemiBold)
                 }
 
                 OutlinedButton(
@@ -320,10 +323,11 @@ private fun ContinueWatchingSection(
     onResumeMedia: (PlayerLaunchArgs) -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            text = "Lanjutkan Menonton",
+            text = strings.homeContinueWatching,
             color = palette.text,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
@@ -370,6 +374,7 @@ private fun ContinueWatchingCard(
     onClick: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val imageUrl = TmdbImageUrl.url(item.backdropPath ?: item.posterPath, "w500")
 
     Card(
@@ -411,7 +416,7 @@ private fun ContinueWatchingCard(
 
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = "Putar",
+                    contentDescription = strings.play,
                     tint = Color.White,
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -442,9 +447,9 @@ private fun ContinueWatchingCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 val subtitle = if (item.mediaType == "tv") {
-                    "S${item.seasonNumber} · E${item.episodeNumber} · ${item.progressPercent}%"
+                    strings.homeProgressEpisode(item.seasonNumber, item.episodeNumber, item.progressPercent)
                 } else {
-                    "${item.progressPercent}% ditonton"
+                    strings.homeProgressPct(item.progressPercent)
                 }
                 Text(
                     text = subtitle,
@@ -498,6 +503,7 @@ private fun HomeErrorState(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     Box(
         modifier = modifier
@@ -528,7 +534,7 @@ private fun HomeErrorState(
                     modifier = Modifier.size(40.dp),
                 )
                 Text(
-                    text = if (uiState.isOffline) "Sedang Offline" else "Tidak Dapat Memuat Katalog",
+                    text = if (uiState.isOffline) strings.homeOfflineTitle else strings.homeLoadFailedTitle,
                     color = palette.text,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -553,7 +559,7 @@ private fun HomeErrorState(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Coba Lagi")
+                        Text(strings.retry)
                     }
                 }
             }

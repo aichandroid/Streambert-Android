@@ -2,6 +2,9 @@ package com.streambert.android.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.streambert.android.core.i18n.AppLanguageHolder
+import com.streambert.android.core.i18n.appStringsFor
+import com.streambert.android.core.i18n.normalizeAppLanguageCode
 import com.streambert.android.core.storage.AniSkipMode
 import com.streambert.android.core.storage.AppearanceSettings
 import com.streambert.android.core.storage.BackupCoordinator
@@ -124,7 +127,7 @@ class SettingsViewModel(
             viewModelScope.launch {
                 secureKeyStore.remove(SecureKeys.TMDB_API_KEY)
                 _uiState.update {
-                    it.copy(statusMessage = "TMDB token dihapus.", errorMessage = null)
+                    it.copy(statusMessage = AppLanguageHolder.strings.settingsTmdbRemoved, errorMessage = null)
                 }
             }
             return
@@ -138,7 +141,7 @@ class SettingsViewModel(
                     _uiState.update {
                         it.copy(
                             isValidatingTmdb = false,
-                            statusMessage = "Token TMDB terverifikasi dan disimpan.",
+                            statusMessage = AppLanguageHolder.strings.settingsTmdbVerified,
                             errorMessage = null,
                         )
                     }
@@ -148,7 +151,7 @@ class SettingsViewModel(
                     _uiState.update {
                         it.copy(
                             isValidatingTmdb = false,
-                            errorMessage = "Token TMDB tidak valid (401/403).",
+                            errorMessage = AppLanguageHolder.strings.settingsTmdbInvalid,
                         )
                     }
                 }
@@ -157,7 +160,7 @@ class SettingsViewModel(
                     _uiState.update {
                         it.copy(
                             isValidatingTmdb = false,
-                            errorMessage = "Server TMDB tidak dapat dijangkau.",
+                            errorMessage = AppLanguageHolder.strings.settingsTmdbUnreachable,
                         )
                     }
                 }
@@ -166,7 +169,7 @@ class SettingsViewModel(
                     _uiState.update {
                         it.copy(
                             isValidatingTmdb = false,
-                            errorMessage = "TMDB error HTTP ${res.code}.",
+                            errorMessage = AppLanguageHolder.strings.settingsTmdbHttpErr(res.code),
                         )
                     }
                 }
@@ -181,7 +184,7 @@ class SettingsViewModel(
             secureKeyStore.set(SecureKeys.SUBDL_API_KEY, subdl)
             secureKeyStore.set(SecureKeys.WYZIE_API_KEY, wyzie)
             _uiState.update {
-                it.copy(statusMessage = "API key subtitle tersimpan.", errorMessage = null)
+                it.copy(statusMessage = AppLanguageHolder.strings.settingsSubKeysSaved, errorMessage = null)
             }
         }
     }
@@ -207,11 +210,16 @@ class SettingsViewModel(
     }
 
     fun setAppLanguage(langCode: String) {
+        val normalized = normalizeAppLanguageCode(langCode)
         viewModelScope.launch {
-            preferencesStore.setAppLanguage(langCode)
-            onApplyAppLocale(langCode)
+            AppLanguageHolder.currentLang = normalized
+            preferencesStore.setAppLanguage(normalized)
+            onApplyAppLocale(normalized)
             _uiState.update {
-                it.copy(statusMessage = "Bahasa aplikasi diperbarui ke $langCode.", errorMessage = null)
+                it.copy(
+                    statusMessage = appStringsFor(normalized).settingsUiLangUpdated(normalized),
+                    errorMessage = null,
+                )
             }
         }
     }
@@ -222,7 +230,7 @@ class SettingsViewModel(
             persistentCacheStore.clearAll()
             _uiState.update {
                 it.copy(
-                    statusMessage = "Bahasa metadata TMDB diubah ke $langTag & cache metadata dibersihkan.",
+                    statusMessage = AppLanguageHolder.strings.settingsTmdbLangUpdated(langTag),
                     errorMessage = null,
                 )
             }
@@ -261,7 +269,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             preferencesStore.setInvidiousBaseUrl(url)
             _uiState.update {
-                it.copy(statusMessage = "Instance Invidious disimpan.", errorMessage = null)
+                it.copy(statusMessage = AppLanguageHolder.strings.settingsInvidiousSaved, errorMessage = null)
             }
         }
     }
@@ -351,11 +359,13 @@ class SettingsViewModel(
                         updatedPlayback.scheduledBackupFolderUri.isNotBlank(),
                     frequency = updatedPlayback.scheduledBackupFrequency,
                 )
-                onApplyAppLocale(updatedAppearance.appLanguage)
+                val normalizedLang = normalizeAppLanguageCode(updatedAppearance.appLanguage)
+                AppLanguageHolder.currentLang = normalizedLang
+                onApplyAppLocale(normalizedLang)
                 _uiState.update {
                     it.copy(
                         isBusy = false,
-                        statusMessage = "Impor backup selesai ($appliedKeys bagian data diterapkan).",
+                        statusMessage = appStringsFor(normalizedLang).settingsImportOk(appliedKeys),
                         errorMessage = null,
                     )
                 }
@@ -363,7 +373,7 @@ class SettingsViewModel(
                 _uiState.update {
                     it.copy(
                         isBusy = false,
-                        errorMessage = result.exceptionOrNull()?.message ?: "Gagal mengimpor file backup.",
+                        errorMessage = result.exceptionOrNull()?.message ?: AppLanguageHolder.strings.settingsImportErr,
                     )
                 }
             }
@@ -399,7 +409,7 @@ class SettingsViewModel(
                 it.copy(
                     isBusy = false,
                     downloadStorageBytes = bytes,
-                    statusMessage = "Cache metadata, gambar, subtitle sementara, dan WebView telah dibersihkan.",
+                    statusMessage = AppLanguageHolder.strings.settingsCacheCleared,
                 )
             }
         }
@@ -432,7 +442,7 @@ class SettingsViewModel(
                     wyzieKeyInput = "",
                     downloadStorageBytes = 0L,
                     appResetCompleted = true,
-                    statusMessage = "Aplikasi berhasil direset.",
+                    statusMessage = AppLanguageHolder.strings.settingsAppReset,
                 )
             }
         }
@@ -444,15 +454,13 @@ class SettingsViewModel(
 
     companion object {
         val UI_LANGUAGES: List<LanguageOption> = listOf(
-            LanguageOption("id", "Bahasa Indonesia"),
             LanguageOption("en", "English"),
-            LanguageOption("de", "Deutsch"),
+            LanguageOption("id", "Bahasa Indonesia"),
         )
 
         val TMDB_LANGUAGES: List<LanguageOption> = listOf(
             LanguageOption("en-US", "English (en-US)"),
             LanguageOption("id-ID", "Indonesia (id-ID)"),
-            LanguageOption("de-DE", "Deutsch (de-DE)"),
             LanguageOption("ja-JP", "Japanese (ja-JP)"),
             LanguageOption("ko-KR", "Korean (ko-KR)"),
             LanguageOption("fr-FR", "French (fr-FR)"),
@@ -463,7 +471,6 @@ class SettingsViewModel(
         val SUBTITLE_LANGUAGES: List<LanguageOption> = listOf(
             LanguageOption("en", "English"),
             LanguageOption("id", "Indonesia"),
-            LanguageOption("de", "Deutsch"),
             LanguageOption("ja", "Japanese"),
             LanguageOption("ko", "Korean"),
             LanguageOption("es", "Spanish"),
@@ -472,7 +479,7 @@ class SettingsViewModel(
         )
 
         val AGE_LIMIT_OPTIONS: List<Pair<Int?, String>> = listOf(
-            null to "Tanpa Batas",
+            null to "No Limit",
             0 to "0+",
             7 to "7+",
             12 to "12+",
@@ -483,9 +490,9 @@ class SettingsViewModel(
         )
 
         val BACKUP_FREQUENCIES: List<Pair<String, String>> = listOf(
-            "daily" to "Harian",
-            "weekly" to "Mingguan",
-            "monthly" to "Bulanan",
+            "daily" to "Daily",
+            "weekly" to "Weekly",
+            "monthly" to "Monthly",
         )
     }
 }

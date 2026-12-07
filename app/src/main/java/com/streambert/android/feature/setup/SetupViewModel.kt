@@ -2,6 +2,7 @@ package com.streambert.android.feature.setup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.storage.SecureKeyStore
 import com.streambert.android.core.storage.SecureKeys
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +61,7 @@ class SetupViewModel(
         val trimmed = current.tokenInput.trim()
         if (trimmed.isEmpty()) {
             _uiState.update {
-                it.copy(errorMessage = "Masukkan TMDB API Read Access Token terlebih dahulu.")
+                it.copy(errorMessage = AppLanguageHolder.strings.setupMissingToken)
             }
             return
         }
@@ -85,7 +86,7 @@ class SetupViewModel(
                     _uiState.update {
                         it.copy(
                             isValidating = false,
-                            errorMessage = "Token TMDB tidak valid (401/403). Pastikan Anda memakai API Read Access Token.",
+                            errorMessage = AppLanguageHolder.strings.setupInvalidToken,
                         )
                     }
                 }
@@ -94,7 +95,7 @@ class SetupViewModel(
                     _uiState.update {
                         it.copy(
                             isValidating = false,
-                            errorMessage = "Server TMDB tidak dapat dijangkau. Periksa koneksi internet Anda.",
+                            errorMessage = AppLanguageHolder.strings.setupUnreachable,
                         )
                     }
                 }
@@ -103,7 +104,7 @@ class SetupViewModel(
                     _uiState.update {
                         it.copy(
                             isValidating = false,
-                            errorMessage = "TMDB mengembalikan error HTTP ${result.code}.",
+                            errorMessage = AppLanguageHolder.strings.setupHttpError(result.code),
                         )
                     }
                 }

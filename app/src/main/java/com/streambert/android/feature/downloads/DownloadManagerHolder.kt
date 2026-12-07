@@ -21,6 +21,7 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.feature.player.source.HiAnimeScraper
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -108,14 +109,15 @@ class DownloadManagerHolder(
     fun ensureNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val strings = AppLanguageHolder.strings
         if (manager.getNotificationChannel(PROGRESS_CHANNEL_ID) == null) {
             manager.createNotificationChannel(
                 NotificationChannel(
                     PROGRESS_CHANNEL_ID,
-                    "Unduhan Video",
+                    strings.downloadChannelName,
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "Progres unduhan video offline Streambert"
+                    description = strings.downloadChannelDesc
                 },
             )
         }
@@ -123,10 +125,10 @@ class DownloadManagerHolder(
             manager.createNotificationChannel(
                 NotificationChannel(
                     COMPLETION_CHANNEL_ID,
-                    "Status Selesai & Episode Baru",
+                    strings.alertsChannelName,
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply {
-                    description = "Notifikasi saat unduhan selesai atau episode baru rilis"
+                    description = strings.alertsChannelDesc
                 },
             )
         }

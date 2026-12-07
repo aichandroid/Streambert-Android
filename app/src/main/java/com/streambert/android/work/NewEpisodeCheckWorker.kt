@@ -11,6 +11,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.streambert.android.R
 import com.streambert.android.StreambertApp
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.network.TmdbApi
 import com.streambert.android.core.storage.PersistentCacheStore
 import com.streambert.android.core.storage.SavedItemsStore
@@ -143,7 +144,7 @@ class NewEpisodeCheckWorker(
             val notification = NotificationCompat.Builder(applicationContext, DownloadManagerHolder.COMPLETION_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_notify_more)
                 .setContentTitle("${alert.title} · ${alert.episodeKey}")
-                .setContentText("Episode baru: ${alert.episodeName}")
+                .setContentText(AppLanguageHolder.strings.newEpisodeBody(alert.episodeName))
                 .setAutoCancel(true)
                 .build()
             runCatching {

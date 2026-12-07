@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.core.network.TmdbImageUrl
 import com.streambert.android.core.network.TmdbMediaItem
 import java.util.Locale
@@ -116,9 +117,10 @@ fun MediaPosterCard(
             overflow = TextOverflow.Ellipsis,
         )
 
+        val strings = LocalAppStrings.current
         val subtitle = buildList {
             item.releaseYear?.let { add(it) }
-            add(if (item.resolvedMediaType == "tv") "Serial" else "Film")
+            add(if (item.resolvedMediaType == "tv") strings.seriesLabel else strings.movieLabel)
         }.joinToString(" · ")
 
         Text(

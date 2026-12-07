@@ -90,6 +90,8 @@ import com.streambert.android.R
 import com.streambert.android.core.designsystem.AccentPreset
 import com.streambert.android.core.designsystem.LocalStreambertPalette
 import com.streambert.android.core.designsystem.ThemePreset
+import com.streambert.android.core.i18n.AppStrings
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.core.network.AgeRatingCatalog
 import com.streambert.android.core.storage.AniSkipMode
 import com.streambert.android.core.storage.HomeRowIds
@@ -110,6 +112,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     var showBlockedStats by remember { mutableStateOf(false) }
@@ -137,7 +140,7 @@ fun SettingsScreen(
         pendingNotificationEnable?.invoke()
         pendingNotificationEnable = null
         if (!granted) {
-            viewModel.reportStatus("Preferensi disimpan. Aktifkan izin notifikasi di setelan sistem agar pengingat muncul.")
+            viewModel.reportStatus(strings.settingsNotifPermHint)
         }
     }
 
@@ -151,12 +154,12 @@ fun SettingsScreen(
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { out ->
                         out.write(payload.toByteArray(Charsets.UTF_8))
-                    } ?: error("Tidak dapat menulis ke berkas tujuan.")
+                    } ?: error(strings.settingsWriteFileErr)
                 }
             }.onSuccess {
-                viewModel.reportStatus("Backup JSON berhasil diekspor.")
+                viewModel.reportStatus(strings.settingsExportOk)
             }.onFailure { err ->
-                viewModel.reportError(err.message ?: "Gagal mengekspor backup JSON.")
+                viewModel.reportError(err.message ?: strings.settingsExportErr)
             }
         }
     }
@@ -170,12 +173,12 @@ fun SettingsScreen(
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
                         it.readText()
-                    } ?: error("Tidak dapat membaca berkas backup.")
+                    } ?: error(strings.settingsReadFileErr)
                 }
             }.onSuccess { rawJson ->
                 viewModel.importBackupJson(rawJson)
             }.onFailure { err ->
-                viewModel.reportError(err.message ?: "Gagal membuka berkas backup.")
+                viewModel.reportError(err.message ?: strings.settingsOpenFileErr)
             }
         }
     }
@@ -189,7 +192,7 @@ fun SettingsScreen(
             context.contentResolver.takePersistableUriPermission(uri, flags)
         }
         viewModel.updateScheduledBackup(folderUri = uri.toString())
-        viewModel.reportStatus("Folder backup terjadwal dipilih.")
+        viewModel.reportStatus(strings.settingsBackupFolderSelected)
     }
 
     fun requestNotificationAndRun(action: () -> Unit) {
@@ -213,7 +216,7 @@ fun SettingsScreen(
     ) {
         item {
             Text(
-                text = stringResource(R.string.tab_settings),
+                text = strings.settingsTitle,
                 color = palette.text,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
@@ -248,23 +251,24 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(onClick = viewModel::dismissBanner) {
-                            Text("Tutup")
+                            Text(strings.settingsDismiss)
                         }
                     }
                 }
             }
         }
 
-        // 1. API Keys & Bahasa Metadata
+        // 1. API Keys & TMDB Metadata
         item {
             SettingsSectionCard(
-                title = "API Keys & Metadata TMDB",
+                title = strings.settingsApiSectionTitle,
                 icon = Icons.Rounded.Key,
             ) {
                 MaskedKeyField(
-                    label = "TMDB API Read Access Token",
+                    label = strings.settingsTmdbTokenLabel,
                     value = uiState.tmdbKeyInput,
                     onValueChange = viewModel::onTmdbKeyChanged,
+                    strings = strings,
                 )
                 Button(
                     onClick = viewModel::saveAndVerifyTmdbKey,
@@ -279,29 +283,31 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text("Verifikasi & Simpan Token TMDB")
+                    Text(strings.settingsVerifySaveTmdb)
                 }
 
                 HorizontalDivider(color = palette.border)
 
                 MaskedKeyField(
-                    label = "SubDL API Key (Opsional)",
+                    label = strings.settingsSubdlKeyLabel,
                     value = uiState.subdlKeyInput,
                     onValueChange = viewModel::onSubdlKeyChanged,
+                    strings = strings,
                 )
                 MaskedKeyField(
-                    label = "Wyzie API Key (Opsional)",
+                    label = strings.settingsWyzieKeyLabel,
                     value = uiState.wyzieKeyInput,
                     onValueChange = viewModel::onWyzieKeyChanged,
+                    strings = strings,
                 )
                 OutlinedButton(onClick = viewModel::saveSubtitleKeys) {
-                    Text("Simpan API Key Subtitle")
+                    Text(strings.settingsSaveSubKeys)
                 }
 
                 HorizontalDivider(color = palette.border)
 
                 Text(
-                    text = "Bahasa Metadata TMDB (mengubah ini membersihkan cache metadata)",
+                    text = strings.settingsTmdbLangTitle,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -317,14 +323,14 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Tema, Bahasa UI & Tata Letak
+        // 2. Theme, UI Language & Home Layout
         item {
             SettingsSectionCard(
-                title = "Tema, Tampilan & Tata Letak Home",
+                title = strings.settingsThemeLayoutTitle,
                 icon = Icons.Rounded.Palette,
             ) {
                 Text(
-                    text = "Preset Tema",
+                    text = strings.settingsThemePresets,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -342,7 +348,7 @@ fun SettingsScreen(
                 }
 
                 Text(
-                    text = "Warna Aksen",
+                    text = strings.settingsAccentColors,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -365,7 +371,7 @@ fun SettingsScreen(
                 }
 
                 Text(
-                    text = "Bahasa Antarmuka",
+                    text = strings.settingsUiLanguage,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -381,7 +387,7 @@ fun SettingsScreen(
 
                 val scaleText = String.format(Locale.US, "%.2fx", uiState.appearance.fontScale)
                 Text(
-                    text = "Skala Font: $scaleText",
+                    text = strings.settingsFontScale(scaleText),
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -392,21 +398,21 @@ fun SettingsScreen(
                 )
 
                 SettingsSwitchRow(
-                    title = "Mode Ringkas (Compact Mode)",
-                    subtitle = "Perkecil jarak antar kartu & daftar agar lebih banyak konten muat",
+                    title = strings.settingsCompactTitle,
+                    subtitle = strings.settingsCompactSub,
                     checked = uiState.appearance.compactMode,
                     onCheckedChange = viewModel::setCompactMode,
                 )
                 SettingsSwitchRow(
-                    title = "Kurangi Animasi",
-                    subtitle = "Minimalisir transisi visual di seluruh layar",
+                    title = strings.settingsReduceAnimTitle,
+                    subtitle = strings.settingsReduceAnimSub,
                     checked = uiState.appearance.reduceAnimations,
                     onCheckedChange = viewModel::setReduceAnimations,
                 )
 
                 HorizontalDivider(color = palette.border)
                 Text(
-                    text = "Urutan & Visibilitas Baris Home",
+                    text = strings.settingsHomeRowsTitle,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -419,7 +425,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = homeRowLabel(rowId),
+                            text = homeRowLabel(rowId, strings),
                             color = palette.text,
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
@@ -428,13 +434,13 @@ fun SettingsScreen(
                             onClick = { viewModel.moveHomeRow(rowId, -1) },
                             enabled = index > 0,
                         ) {
-                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "Naik")
+                            Icon(Icons.Rounded.ArrowUpward, contentDescription = null)
                         }
                         IconButton(
                             onClick = { viewModel.moveHomeRow(rowId, 1) },
                             enabled = index < order.lastIndex,
                         ) {
-                            Icon(Icons.Rounded.ArrowDownward, contentDescription = "Turun")
+                            Icon(Icons.Rounded.ArrowDownward, contentDescription = null)
                         }
                         Switch(
                             checked = visible,
@@ -445,14 +451,14 @@ fun SettingsScreen(
             }
         }
 
-        // 3. Pemutaran, Trailer & Kontrol Usia
+        // 3. Playback, Trailers & Parental Control
         item {
             SettingsSectionCard(
-                title = "Pemutaran, Trailer & Parental Control",
+                title = strings.settingsPlaybackParentalTitle,
                 icon = Icons.Rounded.PlayCircle,
             ) {
                 Text(
-                    text = "Sumber Stream Default",
+                    text = strings.settingsDefaultSource,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -467,25 +473,25 @@ fun SettingsScreen(
                 }
 
                 Text(
-                    text = "Audio Anime Default",
+                    text = strings.settingsDefaultAnimeAudio,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SettingsChoiceChip(
-                        label = "Sub (Jepang + Teks)",
+                        label = strings.settingsSubOption,
                         selected = uiState.playback.defaultDubMode == "sub",
                         onClick = { viewModel.setDefaultDubMode("sub") },
                     )
                     SettingsChoiceChip(
-                        label = "Dub (English)",
+                        label = strings.settingsDubOption,
                         selected = uiState.playback.defaultDubMode == "dub",
                         onClick = { viewModel.setDefaultDubMode("dub") },
                     )
                 }
 
                 Text(
-                    text = "Bahasa Subtitle Pilihan",
+                    text = strings.settingsPrefSubLang,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -500,14 +506,14 @@ fun SettingsScreen(
                 }
 
                 Text(
-                    text = "Mode Skip Intro / Outro (AniSkip)",
+                    text = strings.settingsAniSkipMode,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(AniSkipMode.entries, key = { it.id }) { mode ->
                         SettingsChoiceChip(
-                            label = mode.label,
+                            label = strings.aniSkipLabel(mode),
                             selected = uiState.playback.aniSkipMode == mode,
                             onClick = { viewModel.setAniSkipMode(mode) },
                         )
@@ -515,7 +521,7 @@ fun SettingsScreen(
                 }
 
                 Text(
-                    text = "Ambang Ditandai Selesai Sebelum Habis: ${uiState.playback.watchedThresholdSeconds} detik",
+                    text = strings.settingsWatchedThreshold(uiState.playback.watchedThresholdSeconds),
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -526,15 +532,15 @@ fun SettingsScreen(
                 )
 
                 SettingsSwitchRow(
-                    title = "Autoplay Episode Berikutnya",
-                    subtitle = "Tampilkan hitung mundur episode selanjutnya menjelang akhir episode TV",
+                    title = strings.settingsAutoplayNextTitle,
+                    subtitle = strings.settingsAutoplayNextSub,
                     checked = uiState.playback.autoplayNextEnabled,
                     onCheckedChange = viewModel::setAutoplayNextEnabled,
                 )
 
                 if (uiState.playback.autoplayNextEnabled) {
                     Text(
-                        text = "Durasi Hitung Mundur Autoplay: ${uiState.playback.autoplayCountdownSeconds} detik",
+                        text = strings.settingsAutoplayCountdown(uiState.playback.autoplayCountdownSeconds),
                         color = palette.text2,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -550,7 +556,7 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = invidiousDraft,
                     onValueChange = { invidiousDraft = it },
-                    label = { Text("Instance Invidious untuk Trailer") },
+                    label = { Text(strings.settingsInvidiousUrlLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -569,20 +575,20 @@ fun SettingsScreen(
                     }
                 }
                 OutlinedButton(onClick = { viewModel.setInvidiousBaseUrl(invidiousDraft) }) {
-                    Text("Terapkan URL Invidious")
+                    Text(strings.settingsApplyInvidiousUrl)
                 }
 
                 HorizontalDivider(color = palette.border)
 
                 Text(
-                    text = "Filter Batas Usia (Parental Control)",
+                    text = strings.settingsAgeLimitTitle,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(SettingsViewModel.AGE_LIMIT_OPTIONS, key = { it.second }) { (limit, label) ->
                         SettingsChoiceChip(
-                            label = label,
+                            label = if (limit == null) strings.settingsAgeNoLimit else label,
                             selected = uiState.playback.ageLimit == limit,
                             onClick = { viewModel.setAgeLimit(limit) },
                         )
@@ -590,7 +596,7 @@ fun SettingsScreen(
                 }
 
                 Text(
-                    text = "Standar Negara Rating Usia",
+                    text = strings.settingsRatingCountryTitle,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -606,15 +612,15 @@ fun SettingsScreen(
             }
         }
 
-        // 4. Notifikasi & Backup Otomatis (WorkManager)
+        // 4. Notifications & Scheduled Backup (WorkManager)
         item {
             SettingsSectionCard(
-                title = "Notifikasi & Jadwal Backup",
+                title = strings.settingsNotifBackupTitle,
                 icon = Icons.Rounded.Notifications,
             ) {
                 SettingsSwitchRow(
-                    title = "Notifikasi Unduhan Selesai",
-                    subtitle = "Tampilkan pengingat saat unduhan video offline selesai",
+                    title = strings.settingsNotifyDownloadTitle,
+                    subtitle = strings.settingsNotifyDownloadSub,
                     checked = uiState.playback.notifyDownloadComplete,
                     onCheckedChange = { enabled ->
                         if (enabled) {
@@ -625,8 +631,8 @@ fun SettingsScreen(
                     },
                 )
                 SettingsSwitchRow(
-                    title = "Cek Episode Baru Watchlist",
-                    subtitle = "Periksa serial TV Watchlist secara berkala setiap 12 jam",
+                    title = strings.settingsNotifyEpisodeTitle,
+                    subtitle = strings.settingsNotifyEpisodeSub,
                     checked = uiState.playback.notifyNewEpisode,
                     onCheckedChange = { enabled ->
                         if (enabled) {
@@ -640,19 +646,24 @@ fun SettingsScreen(
                 HorizontalDivider(color = palette.border)
 
                 SettingsSwitchRow(
-                    title = "Backup Terjadwal Otomatis",
-                    subtitle = "Tulis berkas JSON ke folder pilihan dan rotasi backup lama",
+                    title = strings.settingsSchedBackupTitle,
+                    subtitle = strings.settingsSchedBackupSub,
                     checked = uiState.playback.scheduledBackupEnabled,
                     onCheckedChange = { viewModel.updateScheduledBackup(enabled = it) },
                 )
 
                 Text(
-                    text = "Frekuensi Backup",
+                    text = strings.settingsBackupFreqTitle,
                     color = palette.text2,
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsViewModel.BACKUP_FREQUENCIES.forEach { (freqId, label) ->
+                    SettingsViewModel.BACKUP_FREQUENCIES.forEach { (freqId, _) ->
+                        val label = when (freqId) {
+                            "daily" -> strings.settingsFreqDaily
+                            "monthly" -> strings.settingsFreqMonthly
+                            else -> strings.settingsFreqWeekly
+                        }
                         SettingsChoiceChip(
                             label = label,
                             selected = uiState.playback.scheduledBackupFrequency == freqId,
@@ -667,7 +678,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Simpan ${uiState.playback.scheduledBackupKeepCount} backup terbaru",
+                        text = strings.settingsBackupKeepCount(uiState.playback.scheduledBackupKeepCount),
                         color = palette.text,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -700,7 +711,7 @@ fun SettingsScreen(
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = formatFolderSummary(context, uiState.playback.scheduledBackupFolderUri),
+                        text = formatFolderSummary(context, uiState.playback.scheduledBackupFolderUri, strings),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -708,14 +719,14 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Ekspor & Impor Backup JSON
+        // 5. Export & Import Backup JSON
         item {
             SettingsSectionCard(
-                title = "Backup & Pulihkan Data (JSON)",
+                title = strings.settingsBackupSectionTitle,
                 icon = Icons.Rounded.Backup,
             ) {
                 Text(
-                    text = "Ekspor watchlist, riwayat, progres tonton, pencarian, dan preferensi dalam format JSON yang kompatibel dengan Streambert Desktop (35 kunci BACKUP_KEYS).",
+                    text = strings.settingsBackupSectionDesc,
                     color = palette.text2,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -733,7 +744,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Ekspor JSON")
+                        Text(strings.settingsExportJson)
                     }
                     OutlinedButton(
                         onClick = {
@@ -744,25 +755,25 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Impor JSON")
+                        Text(strings.settingsImportJson)
                     }
                 }
             }
         }
 
-        // 6. Adblock, Cache & Reset Aplikasi
+        // 6. Adblock, Cache & Reset
         item {
             SettingsSectionCard(
-                title = "Adblock, Penyimpanan & Reset",
+                title = strings.settingsAdblockStorageTitle,
                 icon = Icons.Rounded.Shield,
             ) {
                 Text(
-                    text = "Total penyimpanan unduhan offline: ${formatByteSize(uiState.downloadStorageBytes)}",
+                    text = strings.settingsTotalDownloadStorage(formatByteSize(uiState.downloadStorageBytes)),
                     color = palette.text2,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(
-                    text = "Tracker/Iklan diblokir: ${uiState.blockStats.sessionTotal} sesi ini | ${uiState.blockStats.allTimeTotal} total",
+                    text = strings.settingsBlockedCount(uiState.blockStats.sessionTotal, uiState.blockStats.allTimeTotal),
                     color = palette.text2,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -777,7 +788,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.Shield, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Statistik Adblock")
+                        Text(strings.settingsAdblockStatsBtn)
                     }
                     OutlinedButton(
                         onClick = viewModel::clearCache,
@@ -786,7 +797,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Bersihkan Cache")
+                        Text(strings.settingsClearCacheBtn)
                     }
                 }
 
@@ -801,35 +812,35 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Reset Semua Data & API Key")
+                    Text(strings.settingsResetAllBtn)
                 }
             }
         }
 
-        // 7. Tentang & Lisensi GPL-3.0
+        // 7. About & GPL-3.0 License
         item {
             SettingsSectionCard(
-                title = "Tentang Aplikasi & Lisensi",
+                title = strings.settingsAboutTitle,
                 icon = Icons.Rounded.Gavel,
             ) {
                 Text(
-                    text = "Streambert Android v${BuildConfig.VERSION_NAME}",
+                    text = strings.settingsVersion(BuildConfig.VERSION_NAME),
                     color = palette.text,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Berbasis Streambert Desktop (GPL-3.0). Didukung oleh TMDB API, AniList, AniSkip, SubDL, Wyzie, Invidious, dan AndroidX Media3.",
+                    text = strings.settingsAboutDesc,
                     color = palette.text2,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(
-                    text = "Produk ini menggunakan TMDB API tetapi tidak didukung atau disertifikasi oleh TMDB.",
+                    text = strings.settingsTmdbDisclaimer,
                     color = palette.text3,
                     style = MaterialTheme.typography.labelSmall,
                 )
                 OutlinedButton(onClick = { showLicenseDialog = true }) {
-                    Text("Lihat Informasi Lisensi GPL-3.0")
+                    Text(strings.settingsViewLicenseBtn)
                 }
             }
         }
@@ -847,10 +858,10 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
             containerColor = palette.surface,
-            title = { Text("Reset Aplikasi?", color = palette.text) },
+            title = { Text(strings.settingsResetDialogTitle, color = palette.text) },
             text = {
                 Text(
-                    text = "Semua API key, Watchlist, riwayat tontonan, unduhan offline, dan preferensi akan dihapus permanen.",
+                    text = strings.settingsResetDialogBody,
                     color = palette.text2,
                 )
             },
@@ -861,12 +872,12 @@ fun SettingsScreen(
                         viewModel.resetApp()
                     },
                 ) {
-                    Text("Reset Sekarang", color = MaterialTheme.colorScheme.error)
+                    Text(strings.settingsResetConfirmBtn, color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetConfirm = false }) {
-                    Text("Batal")
+                    Text(strings.cancel)
                 }
             },
         )
@@ -876,18 +887,17 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showLicenseDialog = false },
             containerColor = palette.surface,
-            title = { Text("Lisensi GPL-3.0 & Atribusi", color = palette.text) },
+            title = { Text(strings.settingsLicenseDialogTitle, color = palette.text) },
             text = {
                 Text(
-                    text = "Streambert Android dirilis di bawah GNU General Public License v3.0 (GPL-3.0) mengikuti proyek sumber terbuka Streambert (github.com/truelockmc/streambert).\n\n" +
-                        "Metadata film dan serial TV disediakan oleh The Movie Database (TMDB). Subtitle komunitas diambil melalui SubDL dan Wyzie. Segmen intro anime melalui AniSkip.",
+                    text = strings.settingsLicenseDialogBody,
                     color = palette.text2,
                     style = MaterialTheme.typography.bodySmall,
                 )
             },
             confirmButton = {
                 TextButton(onClick = { showLicenseDialog = false }) {
-                    Text("Tutup")
+                    Text(strings.close)
                 }
             },
         )
@@ -933,6 +943,7 @@ private fun MaskedKeyField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
+    strings: AppStrings,
 ) {
     var revealed by remember { mutableStateOf(false) }
     OutlinedTextField(
@@ -945,7 +956,7 @@ private fun MaskedKeyField(
             IconButton(onClick = { revealed = !revealed }) {
                 Icon(
                     imageVector = if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = if (revealed) "Sembunyikan" else "Tampilkan",
+                    contentDescription = if (revealed) strings.hide else strings.show,
                 )
             }
         },
@@ -1001,24 +1012,24 @@ private fun SettingsSwitchRow(
     }
 }
 
-private fun homeRowLabel(rowId: String): String {
+private fun homeRowLabel(rowId: String, strings: AppStrings): String {
     return when (rowId) {
-        HomeRowIds.CONTINUE -> "Lanjutkan Menonton"
-        HomeRowIds.RECOMMENDED -> "Rekomendasi Untuk Anda"
-        HomeRowIds.TRENDING_MOVIES -> "Film Populer & Trending"
-        HomeRowIds.TRENDING_TV -> "Serial TV Trending"
-        HomeRowIds.TOP_RATED -> "Rating Tertinggi"
+        HomeRowIds.CONTINUE -> strings.settingsRowContinue
+        HomeRowIds.RECOMMENDED -> strings.settingsRowRecommended
+        HomeRowIds.TRENDING_MOVIES -> strings.settingsRowTrendingMovies
+        HomeRowIds.TRENDING_TV -> strings.settingsRowTrendingTv
+        HomeRowIds.TOP_RATED -> strings.settingsRowTopRated
         else -> rowId
     }
 }
 
-private fun formatFolderSummary(context: Context, uriStr: String): String {
-    if (uriStr.isBlank()) return "Pilih Folder Backup Terjadwal (SAF)"
+private fun formatFolderSummary(context: Context, uriStr: String, strings: AppStrings): String {
+    if (uriStr.isBlank()) return strings.settingsChooseBackupFolder
     return runCatching {
         val uri = Uri.parse(uriStr)
         val doc = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, uri)
-        "Folder: ${doc?.name ?: uri.lastPathSegment ?: uriStr}"
-    }.getOrElse { "Folder terpilih" }
+        strings.settingsFolderChosen(doc?.name ?: uri.lastPathSegment ?: uriStr)
+    }.getOrElse { strings.settingsFolderChosenGeneric }
 }
 
 private fun formatByteSize(bytes: Long): String {

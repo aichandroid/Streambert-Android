@@ -210,11 +210,15 @@ class SettingsViewModelTest {
         assertEquals("id-ID", vm.uiState.value.appearance.tmdbLanguage)
         assertEquals(1, cacheStore.clearCalls)
 
-        // Changing app language triggers AppCompat locale callback
+        // Changing app language triggers AppCompat locale callback and normalizes unsupported "de" to "en"
+        vm.setAppLanguage("id")
+        advanceUntilIdle()
+        assertEquals("id", vm.uiState.value.appearance.appLanguage)
+
         vm.setAppLanguage("de")
         advanceUntilIdle()
-        assertEquals("de", vm.uiState.value.appearance.appLanguage)
-        assertEquals(listOf("de"), appliedLocales)
+        assertEquals("en", vm.uiState.value.appearance.appLanguage)
+        assertEquals(listOf("id", "en"), appliedLocales)
 
         // Background workers sync on setting changes
         vm.setNotifyNewEpisode(false)

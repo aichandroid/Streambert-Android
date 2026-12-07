@@ -129,7 +129,7 @@ class HybridPlaybackOrchestratorTest {
         assertEquals("vidfast", timeoutWeb.sourceId)
         assertTrue(timeoutWeb.useCleanUserAgent)
         assertTrue(timeoutWeb.embedUrl.startsWith("https://vidfast.vc/tv/1399/1/2"))
-        assertTrue(timeoutWeb.reason?.contains("7 detik") == true)
+        assertTrue(timeoutWeb.reason?.contains("7s") == true)
 
         sniffer.handler = { url, _, _ ->
             SniffResult.ChallengeDetected(url, "Cloudflare challenge terdeteksi")

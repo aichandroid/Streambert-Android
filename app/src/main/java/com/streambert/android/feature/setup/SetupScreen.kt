@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streambert.android.R
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 
 @Composable
 fun SetupScreen(
@@ -62,6 +63,7 @@ fun SetupScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     var showToken by rememberSaveable { mutableStateOf(false) }
 
     Box(
@@ -136,9 +138,9 @@ fun SetupScreen(
                                 Icons.Rounded.Visibility
                             },
                             contentDescription = if (showToken) {
-                                "Sembunyikan token"
+                                strings.hideToken
                             } else {
-                                "Tampilkan token"
+                                strings.showToken
                             },
                             tint = palette.text2,
                         )
@@ -245,23 +247,23 @@ fun SetupScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "Cara mendapatkan token gratis (2 menit)",
+                        text = strings.setupHowToTitle,
                         color = palette.text,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "1. Masuk atau daftar akun gratis di themoviedb.org.",
+                        text = strings.setupStep1,
                         color = palette.text2,
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
-                        text = "2. Buka Settings > API lalu pilih Personal use only.",
+                        text = strings.setupStep2,
                         color = palette.text2,
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
-                        text = "3. Salin API Read Access Token (diawali eyJ...), bukan API Key pendek.",
+                        text = strings.setupStep3,
                         color = palette.text2,
                         style = MaterialTheme.typography.bodySmall,
                     )

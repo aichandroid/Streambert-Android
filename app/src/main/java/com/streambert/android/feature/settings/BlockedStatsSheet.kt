@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.feature.player.adblock.BlockStatsSnapshot
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,6 +39,7 @@ fun BlockedStatsSheet(
     onDismiss: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val topDomains = stats.allTimeDomains.entries
         .sortedByDescending { it.value }
         .take(25)
@@ -68,7 +70,7 @@ fun BlockedStatsSheet(
                         tint = palette.accent2,
                     )
                     Text(
-                        text = "Statistik Adblock",
+                        text = strings.blockedStatsTitle,
                         color = palette.text,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -79,7 +81,7 @@ fun BlockedStatsSheet(
                     onClick = onResetSession,
                     border = BorderStroke(1.dp, palette.border),
                 ) {
-                    Text("Reset Sesi", color = palette.text)
+                    Text(strings.blockedStatsResetSession, color = palette.text)
                 }
             }
 
@@ -88,12 +90,12 @@ fun BlockedStatsSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 StatSummaryBox(
-                    label = "Sesi Ini",
+                    label = strings.blockedStatsSessionLabel,
                     value = stats.sessionTotal.toString(),
                     modifier = Modifier.weight(1f),
                 )
                 StatSummaryBox(
-                    label = "Sepanjang Waktu",
+                    label = strings.blockedStatsAllTimeLabel,
                     value = stats.allTimeTotal.toString(),
                     modifier = Modifier.weight(1f),
                 )
@@ -102,7 +104,7 @@ fun BlockedStatsSheet(
             HorizontalDivider(color = palette.border)
 
             Text(
-                text = "Domain Teratas yang Diblokir",
+                text = strings.blockedStatsTopDomains,
                 color = palette.text2,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -110,7 +112,7 @@ fun BlockedStatsSheet(
 
             if (topDomains.isEmpty()) {
                 Text(
-                    text = "Belum ada request iklan/pelacak yang terblokir pada sesi ini.",
+                    text = strings.blockedStatsEmptySession,
                     color = palette.text3,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(vertical = 12.dp),
@@ -138,8 +140,9 @@ fun BlockedStatsSheet(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
+                            val countLabel = if (strings.languageCode == "id") "$count blokir" else "$count blocked"
                             Text(
-                                text = "$count blokir",
+                                text = countLabel,
                                 color = palette.accent2,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,

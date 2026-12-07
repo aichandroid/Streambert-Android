@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Scheduler
 import com.streambert.android.R
 import com.streambert.android.StreambertApp
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.storage.DownloadStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -128,7 +129,7 @@ class StreambertDownloadService : DownloadService(
         }
         val total = download.contentLength.takeIf { it > 0L } ?: 0L
         val err = if (download.state == Download.STATE_FAILED) {
-            "Gagal mengunduh (kode ${download.failureReason})"
+            AppLanguageHolder.strings.downloadFailedCode(download.failureReason)
         } else {
             null
         }
@@ -154,13 +155,17 @@ class StreambertDownloadService : DownloadService(
         }
         val record = container.downloadStore.getById(downloadId) ?: return
         val label = if (record.mediaType == "tv") {
-            "${record.title} · S${record.seasonNumber}E${record.episodeNumber}"
+            AppLanguageHolder.strings.downloadNotifEpisode(
+                record.title,
+                record.seasonNumber,
+                record.episodeNumber,
+            )
         } else {
             record.title
         }
         val notification = NotificationCompat.Builder(this, DownloadManagerHolder.COMPLETION_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle(getString(R.string.download_complete_title))
+            .setContentTitle(AppLanguageHolder.strings.downloadCompleteTitle)
             .setContentText(label)
             .setAutoCancel(true)
             .build()

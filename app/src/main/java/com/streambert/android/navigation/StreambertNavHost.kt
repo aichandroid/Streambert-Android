@@ -38,6 +38,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.streambert.android.R
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.core.storage.PlaybackSettings
 import com.streambert.android.di.AppContainer
 import com.streambert.android.feature.detail.DetailScreen
@@ -115,6 +116,7 @@ private fun MainShellScaffold(
     onAppResetCompleted: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -134,7 +136,13 @@ private fun MainShellScaffold(
                         val selected = currentDestination?.hierarchy?.any {
                             it.route == tab.route
                         } == true
-                        val label = stringResource(tab.labelRes)
+                        val label = when (tab) {
+                            MainTab.HOME -> strings.tabHome
+                            MainTab.SEARCH -> strings.tabSearch
+                            MainTab.LIBRARY -> strings.tabLibrary
+                            MainTab.DOWNLOADS -> strings.tabDownloads
+                            MainTab.SETTINGS -> strings.tabSettings
+                        }
                         NavigationBarItem(
                             selected = selected,
                             onClick = {

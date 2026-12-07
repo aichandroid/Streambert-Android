@@ -22,14 +22,14 @@ import kotlinx.coroutines.launch
 
 enum class LibraryTab(val label: String) {
     WATCHLIST("Watchlist"),
-    CONTINUE("Lanjutkan"),
-    HISTORY("Riwayat"),
+    CONTINUE("Continue"),
+    HISTORY("History"),
 }
 
 enum class WatchlistSortMode(val label: String) {
     MANUAL("Manual"),
-    DATE("Terbaru"),
-    TITLE("Judul"),
+    DATE("Newest"),
+    TITLE("Title"),
     RATING("Rating"),
 }
 

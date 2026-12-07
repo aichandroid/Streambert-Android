@@ -15,6 +15,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.feature.player.WebViewCleanupHelper
 import com.streambert.android.feature.player.adblock.AdBlockRegistry
 import com.streambert.android.feature.player.adblock.BlockStatsTracker
@@ -186,7 +187,7 @@ class WebViewStreamSniffer(
             if (initError != null) {
                 return SniffResult.Failed(
                     embedUrl = embedUrl,
-                    reason = initError.message ?: "Gagal menyiapkan WebView sniffer.",
+                    reason = initError.message ?: AppLanguageHolder.strings.snifferInitFailed,
                 )
             }
 
@@ -328,7 +329,7 @@ class WebViewStreamSniffer(
                         val title = obj.optString("t", "")
                         val body = obj.optString("b", "")
                         if (StreamUrlMatcher.isCloudflareChallengeHtml(title, body)) {
-                            onChallenge("Cloudflare challenge terdeteksi, beralih ke Mode Web.")
+                            onChallenge(AppLanguageHolder.strings.snifferCloudflareFallback)
                         }
                     }
                 }
@@ -340,7 +341,7 @@ class WebViewStreamSniffer(
                 error: WebResourceError?,
             ) {
                 if (request?.isForMainFrame == true) {
-                    onMainFrameError(error?.description?.toString() ?: "Gagal memuat halaman embed")
+                    onMainFrameError(error?.description?.toString() ?: AppLanguageHolder.strings.snifferPageError)
                 }
             }
         }

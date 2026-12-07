@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.feature.player.AutoplayState
 import com.streambert.android.feature.player.PlayerUiState
 import com.streambert.android.feature.player.QualityOption
@@ -118,6 +119,7 @@ fun NativePlayerOverlay(
     if (isInPip) return
 
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     var controlsVisible by remember { mutableStateOf(true) }
     var showQualityDialog by remember { mutableStateOf(false) }
     var showSourceDialog by remember { mutableStateOf(false) }
@@ -163,10 +165,10 @@ fun NativePlayerOverlay(
                         if (uiState.isLocked || boxSize.width <= 0) return@detectTapGestures
                         if (offset.x < boxSize.width / 2f) {
                             onSeekBy(-10_000L)
-                            hudMessage = "-10 dtk"
+                            hudMessage = strings.playerSeekBackHud
                         } else {
                             onSeekBy(10_000L)
-                            hudMessage = "+10 dtk"
+                            hudMessage = strings.playerSeekForwardHud
                         }
                     },
                 )
@@ -186,12 +188,12 @@ fun NativePlayerOverlay(
                             brightnessLevel = (brightnessLevel + delta).coerceIn(0.05f, 1.0f)
                             onSetBrightness(brightnessLevel)
                             hudIconIsBrightness = true
-                            hudMessage = "Kecerahan ${(brightnessLevel * 100).roundToInt()}%"
+                            hudMessage = strings.playerBrightnessPct((brightnessLevel * 100).roundToInt())
                         } else {
                             dragVolumeLevel = (dragVolumeLevel + delta).coerceIn(0f, 1f)
                             onSetVolumeRatio(dragVolumeLevel)
                             hudIconIsBrightness = false
-                            hudMessage = "Volume ${(dragVolumeLevel * 100).roundToInt()}%"
+                            hudMessage = strings.playerVolumePct((dragVolumeLevel * 100).roundToInt())
                         }
                     },
                 )
@@ -249,7 +251,7 @@ fun NativePlayerOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Buka kunci layar",
+                            contentDescription = strings.playerUnlockScreen,
                             tint = Color.White,
                         )
                     }
@@ -269,7 +271,7 @@ fun NativePlayerOverlay(
                             IconButton(onClick = onBack) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Kembali",
+                                    contentDescription = strings.back,
                                     tint = Color.White,
                                 )
                             }
@@ -301,7 +303,7 @@ fun NativePlayerOverlay(
                                     onClick = onCycleAniSkipMode,
                                 ) {
                                     Text(
-                                        text = "Skip: ${uiState.aniSkipMode.label}",
+                                        text = strings.playerAniSkipChip(strings.aniSkipLabel(uiState.aniSkipMode)),
                                         color = Color.White.copy(alpha = 0.9f),
                                         style = MaterialTheme.typography.labelSmall,
                                     )
@@ -326,7 +328,7 @@ fun NativePlayerOverlay(
                                 IconButton(onClick = onDownloadClick) {
                                     Icon(
                                         imageVector = Icons.Rounded.Download,
-                                        contentDescription = "Unduh offline",
+                                        contentDescription = strings.playerDownloadOffline,
                                         tint = Color.White,
                                     )
                                 }
@@ -335,7 +337,7 @@ fun NativePlayerOverlay(
                                 IconButton(onClick = onOpenExternalPlayer) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                        contentDescription = "Buka di Pemutar Eksternal",
+                                        contentDescription = strings.playerExternalPlayer,
                                         tint = Color.White,
                                     )
                                 }
@@ -343,21 +345,21 @@ fun NativePlayerOverlay(
                             IconButton(onClick = onEnterPip) {
                                 Icon(
                                     imageVector = Icons.Rounded.PictureInPictureAlt,
-                                    contentDescription = "Picture in Picture",
+                                    contentDescription = strings.playerPip,
                                     tint = Color.White,
                                 )
                             }
                             IconButton(onClick = { showQualityDialog = true }) {
                                 Icon(
                                     imageVector = Icons.Rounded.HighQuality,
-                                    contentDescription = "Kualitas",
+                                    contentDescription = strings.playerQuality,
                                     tint = Color.White,
                                 )
                             }
                             IconButton(onClick = onToggleLock) {
                                 Icon(
                                     imageVector = Icons.Rounded.LockOpen,
-                                    contentDescription = "Kunci layar",
+                                    contentDescription = strings.playerLockScreen,
                                     tint = Color.White,
                                 )
                             }
@@ -378,7 +380,7 @@ fun NativePlayerOverlay(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Replay10,
-                                contentDescription = "Mundur 10 detik",
+                                contentDescription = strings.playerSeekBack,
                                 tint = Color.White,
                                 modifier = Modifier.size(30.dp),
                             )
@@ -404,7 +406,7 @@ fun NativePlayerOverlay(
                                     } else {
                                         Icons.Rounded.PlayArrow
                                     },
-                                    contentDescription = if (uiState.isPlaying) "Jeda" else "Putar",
+                                    contentDescription = if (uiState.isPlaying) strings.pause else strings.play,
                                     tint = Color.White,
                                     modifier = Modifier.size(36.dp),
                                 )
@@ -419,7 +421,7 @@ fun NativePlayerOverlay(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Forward10,
-                                contentDescription = "Maju 10 detik",
+                                contentDescription = strings.playerSeekForward,
                                 tint = Color.White,
                                 modifier = Modifier.size(30.dp),
                             )
@@ -488,12 +490,12 @@ fun NativePlayerOverlay(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = if (uiState.subtitlesEnabled) "Sub Aktif" else "Sub Mati",
+                                        text = if (uiState.subtitlesEnabled) strings.playerSubOn else strings.playerSubOff,
                                         color = Color.White,
                                     )
                                 }
                                 TextButton(onClick = onOpenSubtitleSheet) {
-                                    Text("Cari Sub", color = palette.accent2)
+                                    Text(strings.playerSearchSub, color = palette.accent2)
                                 }
                                 TextButton(onClick = onCycleAspectRatio) {
                                     Icon(
@@ -516,7 +518,7 @@ fun NativePlayerOverlay(
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Mode Web", color = Color.White)
+                                    Text(strings.playerWebMode, color = Color.White)
                                 }
                                 TextButton(onClick = { showSourceDialog = true }) {
                                     Icon(
@@ -527,7 +529,7 @@ fun NativePlayerOverlay(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "Sumber: ${PlayerSourceRegistry.find(uiState.selectedSourceId).label}",
+                                        text = strings.playerSourceChip(PlayerSourceRegistry.find(uiState.selectedSourceId).label),
                                         color = Color.White,
                                     )
                                 }
@@ -586,7 +588,7 @@ fun NativePlayerOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (msg.startsWith("Kecerahan") || msg.startsWith("Volume")) {
+                    if (msg.startsWith(strings.playerBrightnessLabel) || msg.startsWith("Volume")) {
                         Icon(
                             imageVector = if (hudIconIsBrightness) {
                                 Icons.Rounded.Brightness6
@@ -612,7 +614,7 @@ fun NativePlayerOverlay(
             AlertDialog(
                 onDismissRequest = { showQualityDialog = false },
                 containerColor = palette.surface,
-                title = { Text("Pilih Kualitas", color = palette.text) },
+                title = { Text(strings.playerChooseQuality, color = palette.text) },
                 text = {
                     LazyColumn {
                         items(uiState.qualities, key = { it.id }) { option ->
@@ -641,7 +643,7 @@ fun NativePlayerOverlay(
                 },
                 confirmButton = {
                     TextButton(onClick = { showQualityDialog = false }) {
-                        Text("Tutup", color = palette.accent2)
+                        Text(strings.close, color = palette.accent2)
                     }
                 },
             )
@@ -668,6 +670,7 @@ private fun ResolvingOverlay(
     onBack: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -681,7 +684,7 @@ private fun ResolvingOverlay(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Kembali",
+                contentDescription = strings.back,
                 tint = Color.White,
             )
         }
@@ -693,7 +696,7 @@ private fun ResolvingOverlay(
         ) {
             CircularProgressIndicator(color = palette.accent)
             Text(
-                text = stageText.ifBlank { "Menyiapkan stream..." },
+                text = stageText.ifBlank { strings.playerPreparingStream },
                 color = Color.White,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -710,6 +713,7 @@ private fun ErrorOverlay(
     onBack: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -734,13 +738,13 @@ private fun ErrorOverlay(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onBack) {
-                        Text("Kembali", color = palette.text)
+                        Text(strings.back, color = palette.text)
                     }
                     OutlinedButton(onClick = onOpenSources) {
-                        Text("Pilih Sumber", color = palette.text)
+                        Text(strings.playerChooseSourceBtn, color = palette.text)
                     }
                     OutlinedButton(onClick = onSwitchToWebMode) {
-                        Text("Mode Web", color = palette.accent2)
+                        Text(strings.playerWebMode, color = palette.accent2)
                     }
                     Button(
                         onClick = onRetry,
@@ -751,7 +755,7 @@ private fun ErrorOverlay(
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Coba Lagi")
+                        Text(strings.retry)
                     }
                 }
             }
@@ -768,6 +772,7 @@ internal fun SourcePickerDialog(
     onDismiss: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val sources = remember(isAnime, isTv) {
         PlayerSourceRegistry.SOURCES.filter { src ->
             if (!isAnime && src.tag == "ANIME") return@filter false
@@ -779,7 +784,7 @@ internal fun SourcePickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = palette.surface,
-        title = { Text("Pilih Sumber Player", color = palette.text) },
+        title = { Text(strings.playerChooseSourceTitle, color = palette.text) },
         text = {
             LazyColumn {
                 items(sources, key = { it.id }) { src ->
@@ -809,7 +814,7 @@ internal fun SourcePickerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Tutup", color = palette.accent2)
+                Text(strings.close, color = palette.accent2)
             }
         },
     )

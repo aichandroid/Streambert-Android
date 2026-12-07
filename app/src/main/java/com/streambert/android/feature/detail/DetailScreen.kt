@@ -74,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.streambert.android.core.designsystem.LocalStreambertPalette
 import com.streambert.android.core.designsystem.MediaPosterCard
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.core.network.TmdbCastMember
 import com.streambert.android.core.network.TmdbCreator
 import com.streambert.android.core.network.TmdbEpisode
@@ -98,6 +99,7 @@ fun DetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     var showCastSheet by remember { mutableStateOf(false) }
     var showTrailerDialog by remember { mutableStateOf(false) }
     var expandedEpisode by remember { mutableStateOf<TmdbEpisode?>(null) }
@@ -137,7 +139,7 @@ fun DetailScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(onClick = onBack) {
-                                Text("Kembali", color = palette.text)
+                                Text(strings.back, color = palette.text)
                             }
                             Button(
                                 onClick = viewModel::refresh,
@@ -148,7 +150,7 @@ fun DetailScreen(
                             ) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Coba Lagi")
+                                Text(strings.retry)
                             }
                         }
                     }
@@ -183,8 +185,8 @@ fun DetailScreen(
                 val originalLanguage = movie?.originalLanguage ?: tv?.originalLanguage
                 val typeLabel = when {
                     uiState.isAnime -> "ANIME"
-                    uiState.mediaType == "tv" -> "SERIAL TV"
-                    else -> "FILM"
+                    uiState.mediaType == "tv" -> strings.detailTvBadge
+                    else -> strings.detailMovieBadge
                 }
 
                 LazyColumn(
@@ -250,12 +252,12 @@ fun DetailScreen(
                             val movieProgress = uiState.progressByKey[movieKey]
                             val movieWatched = movieKey in uiState.watchedKeys
                             val primaryLabel = when {
-                                uiState.mediaType != "tv" && movieWatched -> "Putar Ulang"
+                                uiState.mediaType != "tv" && movieWatched -> strings.detailReplay
                                 uiState.mediaType != "tv" &&
                                     movieProgress != null &&
                                     movieProgress.progressPercent in 1..94 ->
-                                    "Lanjutkan (${movieProgress.progressPercent}%)"
-                                else -> "Putar"
+                                    strings.detailResumePct(movieProgress.progressPercent)
+                                else -> strings.play
                             }
 
                             Row(
@@ -345,7 +347,7 @@ fun DetailScreen(
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Trailer", color = palette.text)
+                                        Text(strings.detailTrailer, color = palette.text)
                                     }
                                 }
 
@@ -362,7 +364,7 @@ fun DetailScreen(
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Pemeran", color = palette.text)
+                                        Text(strings.detailCast, color = palette.text)
                                     }
                                 }
                             }
@@ -412,7 +414,7 @@ fun DetailScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
-                                    text = "Daftar Episode",
+                                    text = strings.detailEpisodes,
                                     color = palette.text,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
@@ -433,9 +435,9 @@ fun DetailScreen(
                                             label = {
                                                 Text(
                                                     text = if (season.seasonNumber == 0) {
-                                                        "Spesial"
+                                                        strings.detailSpecials
                                                     } else {
-                                                        "Season ${season.seasonNumber}"
+                                                        strings.detailSeason(season.seasonNumber)
                                                     },
                                                 )
                                             },
@@ -563,7 +565,7 @@ fun DetailScreen(
             },
             confirmButton = {
                 TextButton(onClick = { expandedEpisode = null }) {
-                    Text("Tutup", color = palette.accent2)
+                    Text(strings.close, color = palette.accent2)
                 }
             },
         )
@@ -588,6 +590,7 @@ private fun DetailHeroHeader(
     onToggleBookmark: () -> Unit = {},
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     Box(
         modifier = Modifier
@@ -627,7 +630,7 @@ private fun DetailHeroHeader(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Kembali",
+                contentDescription = strings.back,
                 tint = Color.White,
             )
         }
@@ -642,7 +645,7 @@ private fun DetailHeroHeader(
         ) {
             Icon(
                 imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                contentDescription = if (isSaved) "Hapus dari Watchlist" else "Simpan ke Watchlist",
+                contentDescription = if (isSaved) strings.detailRemoveWatchlist else strings.detailSaveWatchlist,
                 tint = if (isSaved) palette.accent2 else Color.White,
             )
         }
@@ -726,13 +729,13 @@ private fun DetailHeroHeader(
                     }
                     if (runtimeMinutes != null && runtimeMinutes > 0) {
                         Text(
-                            text = "$runtimeMinutes mnt",
+                            text = strings.detailRuntimeMin(runtimeMinutes),
                             color = palette.text2,
                             style = MaterialTheme.typography.labelMedium,
                         )
                     } else if (seasonCount != null && seasonCount > 0) {
                         Text(
-                            text = "$seasonCount Season",
+                            text = strings.detailSeasonCount(seasonCount),
                             color = palette.text2,
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -752,13 +755,13 @@ private fun DetailHeroHeader(
                             if (isAgeRestricted) {
                                 Icon(
                                     imageVector = Icons.Rounded.Lock,
-                                    contentDescription = "Terbatas usia",
+                                    contentDescription = strings.detailAgeRestricted,
                                     tint = palette.accent2,
                                     modifier = Modifier.size(13.dp),
                                 )
                             }
                             Text(
-                                text = if (isAgeRestricted) "$cert (Dibatasi)" else cert,
+                                text = if (isAgeRestricted) strings.detailRestrictedCert(cert) else cert,
                                 color = if (isAgeRestricted) palette.accent2 else palette.text2,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (isAgeRestricted) FontWeight.Bold else FontWeight.Normal,
@@ -781,6 +784,7 @@ private fun EpisodeRowCard(
     onExpandOverview: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val stillUrl = TmdbImageUrl.url(episode.stillPath, "w300")
     val unreleased = isEpisodeUnreleased(episode.airDate)
     val daysLeft = daysUntilRelease(episode.airDate)
@@ -857,7 +861,7 @@ private fun EpisodeRowCard(
                     if (isWatched) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = "Sudah ditonton",
+                            contentDescription = strings.detailWatched,
                             tint = palette.accent2,
                             modifier = Modifier.size(16.dp),
                         )
@@ -870,7 +874,7 @@ private fun EpisodeRowCard(
                 ) {
                     episode.runtime?.takeIf { it > 0 }?.let { min ->
                         Text(
-                            text = "$min mnt",
+                            text = strings.detailRuntimeMin(min),
                             color = palette.text3,
                             style = MaterialTheme.typography.labelSmall,
                         )
@@ -884,7 +888,7 @@ private fun EpisodeRowCard(
                     }
                     if (isRemapped) {
                         Text(
-                            text = "Sumber: S${mappedEpisode.season}E${mappedEpisode.episode}",
+                            text = strings.detailMappedSource(mappedEpisode.season, mappedEpisode.episode),
                             color = palette.accent2,
                             style = MaterialTheme.typography.labelSmall,
                         )
@@ -893,9 +897,9 @@ private fun EpisodeRowCard(
 
                 if (unreleased) {
                     val label = if (daysLeft != null && daysLeft > 0) {
-                        "Tayang dalam $daysLeft hari"
+                        strings.detailAiringInDays(daysLeft)
                     } else {
-                        "Belum tayang"
+                        strings.detailNotAiredYet
                     }
                     Text(
                         text = label,
@@ -925,6 +929,7 @@ private fun CastBottomSheetContent(
     crew: List<com.streambert.android.core.network.TmdbCrewMember>,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val writerJobs = remember { setOf("Screenplay", "Writer", "Story", "Novel") }
     val directors = remember(crew) {
         crew.distinctBy { it.id }.filter { "Director" in it.jobList }.take(6)
@@ -943,7 +948,7 @@ private fun CastBottomSheetContent(
         if (creators.isNotEmpty()) {
             item {
                 Text(
-                    text = "Kreator",
+                    text = strings.detailCreators,
                     color = palette.text,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -961,7 +966,7 @@ private fun CastBottomSheetContent(
         if (directors.isNotEmpty()) {
             item {
                 Text(
-                    text = "Sutradara",
+                    text = strings.detailDirectors,
                     color = palette.text,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -979,7 +984,7 @@ private fun CastBottomSheetContent(
         if (writers.isNotEmpty()) {
             item {
                 Text(
-                    text = "Penulis",
+                    text = strings.detailWriters,
                     color = palette.text,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -997,7 +1002,7 @@ private fun CastBottomSheetContent(
         if (cast.isNotEmpty()) {
             item {
                 Text(
-                    text = "Pemeran",
+                    text = strings.detailCast,
                     color = palette.text,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,

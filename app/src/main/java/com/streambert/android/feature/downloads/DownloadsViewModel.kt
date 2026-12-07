@@ -2,6 +2,7 @@ package com.streambert.android.feature.downloads
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.storage.DownloadRecord
 import com.streambert.android.core.storage.DownloadStatus
 import com.streambert.android.core.storage.UserPreferencesStore
@@ -16,10 +17,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class DownloadSortMode(val label: String) {
-    DATE("Terbaru"),
-    NAME("Nama"),
-    SIZE("Ukuran"),
-    TYPE("Tipe"),
+    DATE("Newest"),
+    NAME("Name"),
+    SIZE("Size"),
+    TYPE("Type"),
 }
 
 data class DownloadsUiState(
@@ -120,7 +121,7 @@ class DownloadsViewModel(
             _uiState.update { cur ->
                 cur.copy(
                     totalStorageBytes = totalBytes,
-                    statusMessage = "Unduhan dihapus.",
+                    statusMessage = AppLanguageHolder.strings.downloadsMsgDeleted,
                 )
             }
         }
@@ -133,7 +134,7 @@ class DownloadsViewModel(
             _uiState.update { cur ->
                 cur.copy(
                     totalStorageBytes = totalBytes,
-                    statusMessage = "Semua unduhan telah dihapus.",
+                    statusMessage = AppLanguageHolder.strings.downloadsMsgAllDeleted,
                 )
             }
         }
@@ -156,7 +157,7 @@ class DownloadsViewModel(
                         localFiles = scanned,
                         isScanningLocal = false,
                         statusMessage = if (persistUri) {
-                            "Ditemukan ${scanned.size} video lokal."
+                            AppLanguageHolder.strings.downloadsMsgLocalFound(scanned.size)
                         } else {
                             cur.statusMessage
                         },
@@ -192,7 +193,7 @@ class DownloadsViewModel(
         val downloadId = _uiState.value.subtitleSheetDownloadId ?: return
         val record = _uiState.value.allDownloads.firstOrNull { it.downloadId == downloadId } ?: return
         val repo = subtitleRepository ?: run {
-            _uiState.update { it.copy(subtitleSearchError = "Layanan subtitle tidak tersedia.") }
+            _uiState.update { it.copy(subtitleSearchError = AppLanguageHolder.strings.downloadsMsgSubNotAvailable) }
             return
         }
 
@@ -250,7 +251,7 @@ class DownloadsViewModel(
                                 cur.copy(
                                     downloadingSubtitleId = null,
                                     totalStorageBytes = totalBytes,
-                                    statusMessage = "Subtitle ditambahkan ke unduhan.",
+                                    statusMessage = AppLanguageHolder.strings.downloadsMsgSubAdded,
                                 )
                             }
                         },
@@ -258,7 +259,7 @@ class DownloadsViewModel(
                             _uiState.update {
                                 it.copy(
                                     downloadingSubtitleId = null,
-                                    subtitleSearchError = err.message ?: "Gagal menyimpan sidecar subtitle.",
+                                    subtitleSearchError = err.message ?: AppLanguageHolder.strings.downloadsMsgSubSaveFailed,
                                 )
                             }
                         },
@@ -268,7 +269,7 @@ class DownloadsViewModel(
                     _uiState.update {
                         it.copy(
                             downloadingSubtitleId = null,
-                            subtitleSearchError = err.message ?: "Gagal mengunduh subtitle.",
+                            subtitleSearchError = err.message ?: AppLanguageHolder.strings.downloadsMsgSubDownloadFailed,
                         )
                     }
                 },
@@ -327,11 +328,11 @@ class DownloadsViewModel(
 
     companion object {
         fun statusLabel(status: DownloadStatus): String = when (status) {
-            DownloadStatus.QUEUED -> "Menunggu"
-            DownloadStatus.DOWNLOADING -> "Mengunduh"
-            DownloadStatus.PAUSED -> "Dijeda"
-            DownloadStatus.COMPLETED -> "Selesai"
-            DownloadStatus.FAILED -> "Gagal"
+            DownloadStatus.QUEUED -> AppLanguageHolder.strings.downloadsStatusQueued
+            DownloadStatus.DOWNLOADING -> AppLanguageHolder.strings.downloadsStatusDownloading
+            DownloadStatus.PAUSED -> AppLanguageHolder.strings.downloadsStatusPaused
+            DownloadStatus.COMPLETED -> AppLanguageHolder.strings.downloadsStatusCompleted
+            DownloadStatus.FAILED -> AppLanguageHolder.strings.downloadsStatusFailed
         }
     }
 }

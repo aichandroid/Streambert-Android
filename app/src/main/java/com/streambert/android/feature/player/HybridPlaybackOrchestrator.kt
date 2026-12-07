@@ -1,5 +1,6 @@
 package com.streambert.android.feature.player
 
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.storage.PersistentCacheStore
 import com.streambert.android.feature.player.model.ResolvedStream
 import com.streambert.android.feature.player.model.SubtitleTrack
@@ -120,8 +121,8 @@ class PersistentFailoverSourceCache(
     }
 
     private companion object {
-        const val CACHE_KEY = "source_failover_cache"
-        const val MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000L
+        const val CACHE_KEY = "source_failover_cache_v2"
+        const val MAX_AGE_MS = 6L * 60 * 60 * 1000L
     }
 }
 
@@ -185,7 +186,7 @@ class HybridPlaybackOrchestrator(
                 val cachedFallback = failoverCache.get(epKey)
                 if (cachedFallback != null && cachedFallback != sourceId) {
                     val label = PlayerSourceRegistry.find(cachedFallback).label
-                    onStage("Beralih ke sumber cadangan ($label)...")
+                    onStage(AppLanguageHolder.strings.playerSwitchingBackup(label))
                     return resolveEmbedSource(
                         args = args,
                         sourceId = cachedFallback,
@@ -207,9 +208,9 @@ class HybridPlaybackOrchestrator(
                 dubMode = dubMode,
                 onStage = { stage ->
                     val label = when (stage) {
-                        HiAnimeStage.SEARCH -> "Mencari judul di HiAnime..."
-                        HiAnimeStage.EPISODES -> "Memuat daftar episode..."
-                        HiAnimeStage.STREAM -> "Mengambil stream..."
+                        HiAnimeStage.SEARCH -> AppLanguageHolder.strings.playerSearchingHiAnime
+                        HiAnimeStage.EPISODES -> AppLanguageHolder.strings.playerLoadingEpisodes
+                        HiAnimeStage.STREAM -> AppLanguageHolder.strings.playerFetchingStream
                     }
                     onStage(label)
                 },
@@ -218,15 +219,17 @@ class HybridPlaybackOrchestrator(
             return result.fold(
                 onSuccess = { stream ->
                     failoverCache.clear(epKey)
-                    val subtitles = stream.subtitleUrl?.takeIf { it.isNotBlank() }?.let { subUrl ->
-                        listOf(
-                            SubtitleTrack(
-                                url = subUrl,
-                                lang = SubtitleUrlLangExtractor.extract(subUrl),
-                                label = "Default",
-                            ),
-                        )
-                    }.orEmpty()
+                    val subtitles = stream.subtitles.ifEmpty {
+                        stream.subtitleUrl?.takeIf { it.isNotBlank() }?.let { subUrl ->
+                            listOf(
+                                SubtitleTrack(
+                                    url = subUrl,
+                                    lang = SubtitleUrlLangExtractor.extract(subUrl),
+                                    label = "Default",
+                                ),
+                            )
+                        }.orEmpty()
+                    }
                     HybridPlaybackDecision.PlayNative(
                         sourceId = sourceId,
                         stream = ResolvedStream(
@@ -248,7 +251,7 @@ class HybridPlaybackOrchestrator(
                         if (nextSource != null) {
                             failoverCache.put(epKey, nextSource)
                             val nextLabel = PlayerSourceRegistry.find(nextSource).label
-                            onStage("HiAnime tidak tersedia, beralih ke $nextLabel...")
+                            onStage(AppLanguageHolder.strings.playerHiAnimeFallback(nextLabel))
                             return resolveEmbedSource(
                                 args = args,
                                 sourceId = nextSource,
@@ -263,7 +266,7 @@ class HybridPlaybackOrchestrator(
                     }
                     HybridPlaybackDecision.Error(
                         sourceId = sourceId,
-                        message = error.message ?: "Gagal memuat stream HiAnime.",
+                        message = error.message ?: AppLanguageHolder.strings.playerHiAnimeFailed,
                     )
                 },
             )
@@ -295,7 +298,7 @@ class HybridPlaybackOrchestrator(
         if (args.mediaType == "tv" && src.movieOnly) {
             return HybridPlaybackDecision.Error(
                 sourceId = src.id,
-                message = "${src.label} hanya mendukung pemutaran film.",
+                message = AppLanguageHolder.strings.playerMovieOnly(src.label),
             )
         }
 
@@ -314,19 +317,19 @@ class HybridPlaybackOrchestrator(
             val externalId = when (src.idType) {
                 SourceIdType.TMDB -> args.tmdbId.toString()
                 SourceIdType.IMDB -> {
-                    onStage("Mencari IMDb ID...")
+                    onStage(AppLanguageHolder.strings.playerSearchingImdb)
                     externalIdResolver.resolveImdbId(args.mediaType, args.tmdbId)
                         ?: return HybridPlaybackDecision.Error(
                             sourceId = src.id,
-                            message = "IMDb ID tidak ditemukan untuk ${src.label}.",
+                            message = AppLanguageHolder.strings.playerImdbMissing(src.label),
                         )
                 }
                 SourceIdType.KINOPOISK -> {
-                    onStage("Mencari Kinopoisk ID...")
+                    onStage(AppLanguageHolder.strings.playerSearchingKp)
                     externalIdResolver.resolveKinopoiskId(args.mediaType, args.tmdbId)
                         ?: return HybridPlaybackDecision.Error(
                             sourceId = src.id,
-                            message = "Kinopoisk ID tidak ditemukan untuk ${src.label}.",
+                            message = AppLanguageHolder.strings.playerKpMissing(src.label),
                         )
                 }
             }
@@ -341,7 +344,7 @@ class HybridPlaybackOrchestrator(
                 subtitleLang = subtitleLang,
             ) ?: return HybridPlaybackDecision.Error(
                 sourceId = src.id,
-                message = "Gagal membangun tautan embed untuk ${src.label}.",
+                message = AppLanguageHolder.strings.playerEmbedBuildFailed(src.label),
             )
         }
 
@@ -355,7 +358,7 @@ class HybridPlaybackOrchestrator(
             )
         }
 
-        onStage("Mencari stream dari ${src.label}...")
+        onStage(AppLanguageHolder.strings.playerFindingStreamFrom(src.label))
         return when (val sniffResult = streamSniffer.sniff(embedUrl, src.id, src.cleanUserAgent, sniffTimeoutMs)) {
             is SniffResult.Success -> HybridPlaybackDecision.PlayNative(
                 sourceId = src.id,
@@ -374,7 +377,7 @@ class HybridPlaybackOrchestrator(
                 sourceId = src.id,
                 embedUrl = embedUrl,
                 useCleanUserAgent = src.cleanUserAgent,
-                reason = "Stream tidak tertangkap dalam ${sniffTimeoutMs / 1000} detik, beralih ke Mode Web.",
+                reason = AppLanguageHolder.strings.playerSniffTimeoutFallback(sniffTimeoutMs / 1000),
                 failoverFromSourceId = failoverFromSourceId,
             )
             is SniffResult.Failed -> HybridPlaybackDecision.FallbackToWeb(
@@ -389,7 +392,7 @@ class HybridPlaybackOrchestrator(
 
     private fun failoverFromLabel(fromId: String?, toLabel: String): String? {
         return fromId?.let {
-            "${PlayerSourceRegistry.find(it).label} tidak tersedia, beralih ke $toLabel."
+            AppLanguageHolder.strings.playerSourceFallback(PlayerSourceRegistry.find(it).label, toLabel)
         }
     }
 }

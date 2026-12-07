@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.streambert.android.core.network.AgeRatingCatalog
 import com.streambert.android.core.network.AgeRatingProvider
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.network.AniListApi
 import com.streambert.android.core.network.AniListMedia
 import com.streambert.android.core.network.AniListSeasonEntry
@@ -147,7 +148,7 @@ class DetailViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = e.message ?: "Gagal memuat detail media.",
+                        errorMessage = e.message ?: AppLanguageHolder.strings.detailLoadFailed,
                     )
                 }
             }
@@ -195,6 +196,7 @@ class DetailViewModel(
             genreIds = detail.genres.map { it.id },
             originalLanguage = detail.originalLanguage,
             originCountry = detail.originCountry,
+            productionCountries = detail.productionCountries.map { it.iso },
         )
         val anilistDeferred = if (anime) {
             async { aniListApi.fetchAnime(detail.displayTitle, tmdbId = tmdbId) }
@@ -250,6 +252,7 @@ class DetailViewModel(
             genreIds = detail.genres.map { it.id },
             originalLanguage = detail.originalLanguage,
             originCountry = detail.originCountry,
+            productionCountries = detail.productionCountries.map { it.iso },
         )
         val anilistDeferred = if (anime) {
             async { aniListApi.fetchAnime(detail.displayTitle, tmdbId = tmdbId) }

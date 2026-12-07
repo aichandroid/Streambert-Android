@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.core.network.TmdbImageUrl
 import com.streambert.android.core.network.TmdbMediaItem
 import com.streambert.android.core.storage.SearchHistoryItem
@@ -64,6 +65,7 @@ fun SearchScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     Column(
         modifier = modifier
@@ -77,7 +79,7 @@ fun SearchScreen(
         OutlinedTextField(
             value = uiState.query,
             onValueChange = viewModel::onQueryChanged,
-            placeholder = { Text("Cari film, serial, atau anime...") },
+            placeholder = { Text(strings.searchPlaceholder) },
             singleLine = true,
             leadingIcon = {
                 Icon(
@@ -91,7 +93,7 @@ fun SearchScreen(
                     IconButton(onClick = { viewModel.onQueryChanged("") }) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Hapus kueri",
+                            contentDescription = strings.searchClearQuery,
                             tint = palette.text2,
                         )
                     }
@@ -132,7 +134,7 @@ fun SearchScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "Ketik judul untuk mencari di TMDB.",
+                        text = strings.searchEmptyPrompt,
                         color = palette.text3,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -167,7 +169,7 @@ fun SearchScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "Tidak ada hasil untuk \"${uiState.query.trim()}\"",
+                        text = strings.searchNoResults(uiState.query.trim()),
                         color = palette.text2,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -205,6 +207,7 @@ private fun SearchHistoryList(
     onClearAll: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -213,13 +216,13 @@ private fun SearchHistoryList(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Pencarian Terakhir",
+                text = strings.searchRecent,
                 color = palette.text2,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             TextButton(onClick = onClearAll) {
-                Text("Hapus Semua", color = palette.accent2)
+                Text(strings.searchClearAll, color = palette.accent2)
             }
         }
 
@@ -260,7 +263,7 @@ private fun SearchHistoryList(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Hapus riwayat",
+                            contentDescription = strings.searchDeleteHistoryItem,
                             tint = palette.text3,
                             modifier = Modifier.size(16.dp),
                         )
@@ -277,6 +280,7 @@ private fun SearchResultRow(
     onClick: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val posterUrl = TmdbImageUrl.url(item.posterPath, "w185")
 
     Card(
@@ -332,7 +336,7 @@ private fun SearchResultRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = if (item.resolvedMediaType == "tv") "Serial" else "Film",
+                        text = if (item.resolvedMediaType == "tv") strings.seriesLabel else strings.movieLabel,
                         color = palette.accent2,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,

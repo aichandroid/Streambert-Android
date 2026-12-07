@@ -8,17 +8,21 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.storage.DownloadRecord
 import com.streambert.android.core.storage.DownloadStatus
 import com.streambert.android.core.storage.DownloadStore
 import com.streambert.android.core.storage.DownloadSubtitleSidecar
 import com.streambert.android.feature.player.model.SubtitleTrack
+import com.streambert.android.feature.player.source.HiAnimeScraper
 import com.streambert.android.feature.subtitles.DownloadedSubtitleFile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
 import java.net.URI
 
@@ -121,6 +125,7 @@ class DownloadRepository(
     private val downloadStore: DownloadStore,
     private val engine: MediaDownloadEngine,
     private val sidecarDir: File,
+    private val okHttpClient: OkHttpClient? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -131,7 +136,7 @@ class DownloadRepository(
 
     suspend fun enqueueDownload(request: EnqueueDownloadRequest): Result<DownloadRecord> {
         if (request.streamUrl.toHttpUrlOrNull() == null) {
-            return Result.failure(IllegalArgumentException("URL stream tidak valid untuk diunduh."))
+            return Result.failure(IllegalArgumentException(AppLanguageHolder.strings.downloadErrInvalidUrl))
         }
         val downloadId = buildDownloadId(
             mediaType = request.mediaType,
@@ -140,7 +145,8 @@ class DownloadRepository(
             episodeNumber = request.episodeNumber,
         )
 
-        val sidecars = copySubtitleSidecars(downloadId, request.subtitles)
+        val cleanHeaders = request.headers.filterKeys { !it.equals("Cookie", ignoreCase = true) }
+        val sidecars = saveSubtitleSidecars(downloadId, request.subtitles, cleanHeaders)
         val now = clock()
         val record = DownloadRecord(
             downloadId = downloadId,
@@ -153,7 +159,7 @@ class DownloadRepository(
             episodeNumber = request.episodeNumber,
             episodeTitle = request.episodeTitle,
             streamUrl = request.streamUrl,
-            headers = request.headers.filterKeys { !it.equals("Cookie", ignoreCase = true) },
+            headers = cleanHeaders,
             subtitles = sidecars,
             status = DownloadStatus.QUEUED,
             progressPercent = 0,
@@ -226,13 +232,13 @@ class DownloadRepository(
         downloaded: DownloadedSubtitleFile,
     ): Result<DownloadSubtitleSidecar> {
         val existing = downloadStore.getById(downloadId)
-            ?: return Result.failure(IllegalStateException("Data unduhan tidak ditemukan."))
+            ?: return Result.failure(IllegalStateException(AppLanguageHolder.strings.downloadErrNotFound))
 
         return withContext(ioDispatcher) {
             runCatching {
                 sidecarDir.mkdirs()
                 val sourceFile = File(URI(downloaded.fileUriString))
-                if (!sourceFile.exists()) error("File subtitle sumber tidak ditemukan.")
+                if (!sourceFile.exists()) error(AppLanguageHolder.strings.downloadErrSubSourceMissing)
                 val ext = downloaded.fileName.substringAfterLast('.', "srt").ifBlank { "srt" }
                 val destFile = File(sidecarDir, "${downloadId}_${clock()}_${downloaded.language}.$ext")
                 sourceFile.copyTo(destFile, overwrite = true)
@@ -259,22 +265,27 @@ class DownloadRepository(
         return engine.calculateCacheBytes() + sidecarBytes
     }
 
-    private suspend fun copySubtitleSidecars(
+    private suspend fun saveSubtitleSidecars(
         downloadId: String,
         subtitles: List<SubtitleTrack>,
+        headers: Map<String, String>,
     ): List<DownloadSubtitleSidecar> = withContext(ioDispatcher) {
         if (subtitles.isEmpty()) return@withContext emptyList()
         sidecarDir.mkdirs()
-        val copied = mutableListOf<DownloadSubtitleSidecar>()
-        subtitles.forEachIndexed { idx, track ->
+        val saved = mutableListOf<DownloadSubtitleSidecar>()
+        val deduped = subtitles.filter { it.url.isNotBlank() }.distinctBy { it.url }
+
+        // Copy local file:// tracks first
+        deduped.forEachIndexed { idx, track ->
             if (!track.url.startsWith("file:", ignoreCase = true)) return@forEachIndexed
             runCatching {
                 val src = File(URI(track.url))
                 if (src.exists()) {
                     val ext = src.extension.ifBlank { "srt" }
-                    val dest = File(sidecarDir, "${downloadId}_init_${idx}_${track.lang}.$ext")
+                    val safeLang = sanitizeLang(track.lang)
+                    val dest = File(sidecarDir, "${downloadId}_init_${idx}_${safeLang}.$ext")
                     src.copyTo(dest, overwrite = true)
-                    copied.add(
+                    saved.add(
                         DownloadSubtitleSidecar(
                             filePath = dest.absolutePath,
                             fileUriString = dest.toURI().toString(),
@@ -285,10 +296,105 @@ class DownloadRepository(
                 }
             }
         }
-        copied
+
+        // Download English remote source subtitles (up to 3) so offline playback works with English captions
+        val client = okHttpClient
+        if (client != null) {
+            val remoteCandidates = deduped.filter { track ->
+                val url = track.url
+                (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) &&
+                    !isImageTrackUrl(url)
+            }
+            val englishRemote = remoteCandidates.filter(::isEnglishSubtitleTrack)
+            val targets = if (englishRemote.isNotEmpty()) englishRemote.take(3) else remoteCandidates.take(1)
+
+            val referer = headers.entries.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value
+            val userAgent = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+                ?: HiAnimeScraper.USER_AGENT
+
+            targets.forEachIndexed { idx, track ->
+                runCatching {
+                    val reqBuilder = Request.Builder()
+                        .url(track.url)
+                        .get()
+                        .header("User-Agent", userAgent)
+                        .header("Accept", "text/vtt,text/plain,*/*")
+                    if (!referer.isNullOrBlank()) {
+                        reqBuilder.header("Referer", referer)
+                    }
+                    client.newCall(reqBuilder.build()).execute().use { res ->
+                        if (!res.isSuccessful) return@use
+                        val body = res.body ?: return@use
+                        val bytes = readBoundedBytes(body.byteStream(), MAX_SUBTITLE_BYTES) ?: return@use
+                        if (bytes.isEmpty()) return@use
+                        val ext = inferSubtitleExtension(track.url, bytes)
+                        val lang = if (isEnglishSubtitleTrack(track)) "en" else sanitizeLang(track.lang)
+                        val dest = File(sidecarDir, "${downloadId}_src_${idx}_${lang}.$ext")
+                        dest.writeBytes(bytes)
+                        saved.add(
+                            DownloadSubtitleSidecar(
+                                filePath = dest.absolutePath,
+                                fileUriString = dest.toURI().toString(),
+                                language = lang,
+                                label = track.label ?: if (lang == "en") "English" else lang.uppercase(),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        saved.sortedBy { if (it.language.equals("en", ignoreCase = true)) 0 else 1 }
+    }
+
+    private fun readBoundedBytes(input: java.io.InputStream, maxBytes: Long): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val read = input.read(buf)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) return null
+            out.write(buf, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    private fun inferSubtitleExtension(url: String, bytes: ByteArray): String {
+        val path = url.substringBefore('?').substringBefore('#').lowercase()
+        val head = bytes.take(64).toByteArray().toString(Charsets.UTF_8).trimStart()
+        return when {
+            path.endsWith(".vtt") || head.startsWith("WEBVTT", ignoreCase = true) -> "vtt"
+            path.endsWith(".ass") -> "ass"
+            path.endsWith(".ssa") -> "ssa"
+            else -> "srt"
+        }
+    }
+
+    private fun sanitizeLang(raw: String): String {
+        val cleaned = raw.lowercase().replace(Regex("[^a-z0-9_-]"), "")
+        return cleaned.ifBlank { "sub" }
+    }
+
+    private fun isImageTrackUrl(url: String): Boolean {
+        val path = url.substringBefore('?').substringBefore('#').lowercase()
+        return path.endsWith(".jpg") || path.endsWith(".jpeg") ||
+            path.endsWith(".png") || path.endsWith(".webp")
+    }
+
+    private fun isEnglishSubtitleTrack(track: SubtitleTrack): Boolean {
+        val lang = track.lang.lowercase()
+        if (lang == "en" || lang == "eng" || lang.startsWith("en-")) return true
+        val label = track.label?.lowercase().orEmpty()
+        if (label.contains("english") || Regex("""\beng\b""").containsMatchIn(label)) return true
+        val urlLower = track.url.lowercase()
+        return Regex("""[/_.-](eng|english)[._?/-]""").containsMatchIn(urlLower)
     }
 
     companion object {
+        private const val MAX_SUBTITLE_BYTES = 5L * 1024 * 1024
+
         fun buildDownloadId(
             mediaType: String,
             tmdbId: Int,

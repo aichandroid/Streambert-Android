@@ -95,8 +95,9 @@ object SsrfGuard {
             return uri
         }
 
-        val addrs = runCatching { dnsResolver(host) }.getOrElse {
-            throw SecurityException("DNS lookup failed for $host")
+        val addrs = runCatching { dnsResolver(host) }.getOrElse { err ->
+            if (err is SecurityException) throw err
+            throw SecurityException("DNS lookup failed for $host", err)
         }
         if (addrs.isEmpty() || addrs.any { isPrivateIp(it.hostAddress.orEmpty()) }) {
             throw SecurityException("Blocked address")

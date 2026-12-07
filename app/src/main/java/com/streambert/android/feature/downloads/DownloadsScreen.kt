@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.core.network.TmdbImageUrl
 import com.streambert.android.core.storage.DownloadRecord
 import com.streambert.android.core.storage.DownloadStatus
@@ -79,6 +80,7 @@ fun DownloadsScreen(
 ) {
     val context = LocalContext.current
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     var confirmDeleteId by remember { mutableStateOf<String?>(null) }
@@ -114,13 +116,15 @@ fun DownloadsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Unduhan Offline",
+                            text = strings.downloadsTitle,
                             color = palette.text,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "Ruang terpakai: ${LocalMediaFileFilter.formatByteCount(uiState.totalStorageBytes)}",
+                            text = strings.downloadsStorageUsed(
+                                LocalMediaFileFilter.formatByteCount(uiState.totalStorageBytes),
+                            ),
                             color = palette.text3,
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -137,7 +141,7 @@ fun DownloadsScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Hapus Semua", color = palette.accent2)
+                            Text(strings.deleteAll, color = palette.accent2)
                         }
                     }
                 }
@@ -163,7 +167,7 @@ fun DownloadsScreen(
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = viewModel::setSearchQuery,
-                    placeholder = { Text("Cari judul unduhan atau file lokal...") },
+                    placeholder = { Text(strings.downloadsSearchHint) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -172,10 +176,16 @@ fun DownloadsScreen(
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(DownloadSortMode.entries, key = { it.name }) { mode ->
+                        val sortLabel = when (mode) {
+                            DownloadSortMode.DATE -> strings.downloadsSortDate
+                            DownloadSortMode.NAME -> strings.downloadsSortName
+                            DownloadSortMode.SIZE -> strings.downloadsSortSize
+                            DownloadSortMode.TYPE -> strings.downloadsSortType
+                        }
                         FilterChip(
                             selected = uiState.sortMode == mode,
                             onClick = { viewModel.setSortMode(mode) },
-                            label = { Text(mode.label) },
+                            label = { Text(sortLabel) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = palette.accentDim,
                                 selectedLabelColor = palette.accent2,
@@ -208,16 +218,16 @@ fun DownloadsScreen(
                         )
                         Text(
                             text = if (uiState.searchQuery.isBlank()) {
-                                "Belum ada unduhan offline"
+                                strings.downloadsEmptyTitle
                             } else {
-                                "Tidak ada unduhan yang cocok"
+                                strings.downloadsEmptyFilteredTitle
                             },
                             color = palette.text,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "Buka video di pemutar lalu ketuk ikon Unduh untuk menonton saat offline.",
+                            text = strings.downloadsEmptySubtitle,
                             color = palette.text3,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -264,13 +274,18 @@ fun DownloadsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Video Lokal Perangkat (SAF)",
+                        text = strings.downloadsLocalSection,
                         color = palette.text,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
+                    val localCountText = if (strings.languageCode == "id") {
+                        "${uiState.visibleLocalFiles.size} file terdeteksi"
+                    } else {
+                        "${uiState.visibleLocalFiles.size} file(s) detected"
+                    }
                     Text(
-                        text = "${uiState.visibleLocalFiles.size} file terdeteksi",
+                        text = localCountText,
                         color = palette.text3,
                         style = MaterialTheme.typography.labelSmall,
                     )
@@ -286,7 +301,7 @@ fun DownloadsScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Pindai Folder", color = palette.text)
+                    Text(strings.downloadsScanFolder, color = palette.text)
                 }
             }
         }
@@ -351,7 +366,7 @@ fun DownloadsScreen(
                         }
                         Icon(
                             imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = "Putar video lokal",
+                            contentDescription = strings.downloadsPlayLocal,
                             tint = palette.text,
                         )
                     }
@@ -364,8 +379,8 @@ fun DownloadsScreen(
         AlertDialog(
             onDismissRequest = { confirmDeleteId = null },
             containerColor = palette.surface,
-            title = { Text("Hapus Unduhan", color = palette.text) },
-            text = { Text("Hapus video ini beserta cache segmen dan subtitle sidecar-nya?", color = palette.text2) },
+            title = { Text(strings.downloadsDeleteTitle, color = palette.text) },
+            text = { Text(strings.downloadsDeleteBody, color = palette.text2) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -373,12 +388,12 @@ fun DownloadsScreen(
                         confirmDeleteId = null
                     },
                 ) {
-                    Text("Hapus", color = palette.accent2)
+                    Text(strings.delete, color = palette.accent2)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDeleteId = null }) {
-                    Text("Batal", color = palette.text)
+                    Text(strings.cancel, color = palette.text)
                 }
             },
         )
@@ -388,8 +403,8 @@ fun DownloadsScreen(
         AlertDialog(
             onDismissRequest = { confirmDeleteAll = false },
             containerColor = palette.surface,
-            title = { Text("Hapus Semua Unduhan", color = palette.text) },
-            text = { Text("Semua file video offline dan subtitle sidecar akan dihapus permanen dari perangkat.", color = palette.text2) },
+            title = { Text(strings.downloadsDeleteAllTitle, color = palette.text) },
+            text = { Text(strings.downloadsDeleteAllBody, color = palette.text2) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -397,12 +412,12 @@ fun DownloadsScreen(
                         confirmDeleteAll = false
                     },
                 ) {
-                    Text("Hapus Semua", color = palette.accent2)
+                    Text(strings.deleteAll, color = palette.accent2)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDeleteAll = false }) {
-                    Text("Batal", color = palette.text)
+                    Text(strings.cancel, color = palette.text)
                 }
             },
         )
@@ -492,11 +507,20 @@ private fun DownloadItemCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    val strings = LocalAppStrings.current
                     val meta = buildString {
                         if (record.mediaType == "tv") {
-                            append("S${record.seasonNumber} · E${record.episodeNumber} · ")
+                            append(strings.downloadsEpisodeMeta(record.seasonNumber, record.episodeNumber))
                         }
-                        append(DownloadsViewModel.statusLabel(record.status))
+                        append(
+                            when (record.status) {
+                                DownloadStatus.QUEUED -> strings.downloadsStatusQueued
+                                DownloadStatus.DOWNLOADING -> strings.downloadsStatusDownloading
+                                DownloadStatus.PAUSED -> strings.downloadsStatusPaused
+                                DownloadStatus.COMPLETED -> strings.downloadsStatusCompleted
+                                DownloadStatus.FAILED -> strings.downloadsStatusFailed
+                            },
+                        )
                         if (record.bytesDownloaded > 0L) {
                             append(" · ")
                             append(LocalMediaFileFilter.formatByteCount(record.bytesDownloaded))
@@ -518,10 +542,11 @@ private fun DownloadItemCard(
                     }
                 }
 
+                val strings = LocalAppStrings.current
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Rounded.Delete,
-                        contentDescription = "Hapus unduhan",
+                        contentDescription = strings.downloadsDeleteDesc,
                         tint = palette.text3,
                     )
                 }
@@ -543,6 +568,7 @@ private fun DownloadItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val strings = LocalAppStrings.current
                 when (record.status) {
                     DownloadStatus.COMPLETED -> {
                         Button(
@@ -555,7 +581,7 @@ private fun DownloadItemCard(
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Putar Offline")
+                            Text(strings.downloadsPlayOffline)
                         }
                         OutlinedButton(
                             onClick = onManageSubtitles,
@@ -563,7 +589,7 @@ private fun DownloadItemCard(
                         ) {
                             Icon(Icons.Rounded.ClosedCaption, contentDescription = null, tint = palette.text, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Sub (${record.subtitles.size})", color = palette.text)
+                            Text(strings.downloadsSubCount(record.subtitles.size), color = palette.text)
                         }
                     }
                     DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED -> {
@@ -574,7 +600,7 @@ private fun DownloadItemCard(
                         ) {
                             Icon(Icons.Rounded.Pause, contentDescription = null, tint = palette.text, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Jeda (${record.progressPercent}%)", color = palette.text)
+                            Text(strings.downloadsPausePct(record.progressPercent), color = palette.text)
                         }
                     }
                     DownloadStatus.PAUSED, DownloadStatus.FAILED -> {
@@ -588,7 +614,7 @@ private fun DownloadItemCard(
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Lanjutkan", color = Color.White)
+                            Text(strings.resume, color = Color.White)
                         }
                     }
                 }

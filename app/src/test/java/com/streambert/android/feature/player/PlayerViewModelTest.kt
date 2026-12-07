@@ -5,9 +5,12 @@ import com.streambert.android.core.network.AniSkipTimings
 import com.streambert.android.core.network.SkipInterval
 import com.streambert.android.core.network.SkipIntervalType
 import com.streambert.android.core.storage.AniSkipMode
+import com.streambert.android.core.storage.InMemoryDownloadStore
 import com.streambert.android.core.storage.InMemoryWatchDataStore
 import com.streambert.android.core.storage.PlaybackSettings
 import com.streambert.android.core.storage.WatchProgressItem
+import com.streambert.android.feature.downloads.DownloadRepository
+import com.streambert.android.feature.downloads.MediaDownloadEngine
 import com.streambert.android.feature.player.model.ResolvedStream
 import com.streambert.android.feature.player.model.SubtitleTrack
 import com.streambert.android.feature.player.sniff.SniffResult
@@ -440,4 +443,91 @@ class PlayerViewModelTest {
         )
         assertEquals(initialPlayback, vm.uiState.value.activePlayback)
     }
+
+    @Test
+    fun animeMovieAndSeriesDefaultToHiAnimeEvenWhenDefaultSourceDiffersAndDownloadMergesSubtitles() =
+        runTest(testDispatcher) {
+            val resolver = FakeAnimeStreamResolver { _, _ ->
+                Result.success(
+                    HiAnimeStreamResult(
+                        masterUrl = "https://cdn.zoko.test/anime/master.m3u8",
+                        referer = "https://embed.zoko.test/",
+                        subtitleUrl = "https://cdn.zoko.test/en.vtt",
+                        subtitles = listOf(
+                            SubtitleTrack(url = "https://cdn.zoko.test/en.vtt", lang = "en", label = "English"),
+                        ),
+                        malId = 199,
+                        matchedTitle = "Spirited Away",
+                    ),
+                )
+            }
+            val sniffer = FakeStreamSniffer { url, id, _ ->
+                SniffResult.Success(ResolvedStream(url = "https://cdn.vidsrc.test/$url.m3u8", sourceId = id))
+            }
+            val settingsFlow = MutableStateFlow(
+                PlaybackSettings(defaultSourceId = "vidsrc", defaultDubMode = "sub"),
+            )
+
+            // Anime movie still defaults to HiAnime
+            val movieVm = PlayerViewModel(
+                args = PlayerLaunchArgs(
+                    mediaType = "movie",
+                    tmdbId = 129,
+                    title = "Spirited Away",
+                    isAnime = true,
+                ),
+                orchestrator = createOrchestrator(resolver, sniffer),
+                playbackSettingsFlow = settingsFlow,
+            )
+            advanceUntilIdle()
+            assertEquals(PlayerSourceRegistry.ANIME_DEFAULT_SOURCE, movieVm.uiState.value.selectedSourceId)
+            assertEquals("https://cdn.zoko.test/anime/master.m3u8", movieVm.uiState.value.activePlayback?.url)
+
+            // Anime series also starts on HiAnime and enqueueCurrentStreamDownload forwards source subtitles
+            val downloadStore = InMemoryDownloadStore()
+            val sidecarDir = java.nio.file.Files.createTempDirectory("player_vm_dl_test").toFile()
+            try {
+                val enqueuedUrls = mutableListOf<String>()
+                val fakeEngine = object : MediaDownloadEngine {
+                    override fun enqueue(downloadId: String, streamUrl: String, headers: Map<String, String>) {
+                        enqueuedUrls += streamUrl
+                    }
+                    override fun pause(downloadId: String) = Unit
+                    override fun resume(downloadId: String) = Unit
+                    override fun remove(downloadId: String) = Unit
+                    override fun removeAll() = Unit
+                    override fun calculateCacheBytes(): Long = 0L
+                }
+                val downloadRepo = DownloadRepository(
+                    downloadStore = downloadStore,
+                    engine = fakeEngine,
+                    sidecarDir = sidecarDir,
+                    ioDispatcher = testDispatcher,
+                )
+                val tvVm = PlayerViewModel(
+                    args = PlayerLaunchArgs(
+                        mediaType = "tv",
+                        tmdbId = 209867,
+                        title = "Frieren",
+                        seasonNumber = 1,
+                        episodeNumber = 1,
+                        isAnime = true,
+                    ),
+                    orchestrator = createOrchestrator(resolver, sniffer),
+                    playbackSettingsFlow = settingsFlow,
+                    downloadStore = downloadStore,
+                    downloadRepository = downloadRepo,
+                )
+                advanceUntilIdle()
+                assertEquals(PlayerSourceRegistry.ANIME_DEFAULT_SOURCE, tvVm.uiState.value.selectedSourceId)
+
+                tvVm.enqueueCurrentStreamDownload()
+                advanceUntilIdle()
+                assertEquals(1, enqueuedUrls.size)
+                assertEquals("https://cdn.zoko.test/anime/master.m3u8", enqueuedUrls.first())
+                assertEquals(0, sniffer.callCount)
+            } finally {
+                sidecarDir.deleteRecursively()
+            }
+        }
 }

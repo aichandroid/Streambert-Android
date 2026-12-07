@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.streambert.android.core.designsystem.LocalStreambertPalette
+import com.streambert.android.core.i18n.LocalAppStrings
 import com.streambert.android.feature.player.model.SubtitleTrack
 import java.util.Locale
 
@@ -66,6 +67,7 @@ fun SubtitlePickerSheet(
     onDismiss: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -93,7 +95,7 @@ fun SubtitlePickerSheet(
                         tint = palette.accent2,
                     )
                     Text(
-                        text = "Subtitle",
+                        text = strings.subSheetTitle,
                         color = palette.text,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -105,7 +107,7 @@ fun SubtitlePickerSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = if (subtitlesEnabled) "Aktif" else "Mati",
+                        text = if (subtitlesEnabled) strings.subOn else strings.subOff,
                         color = palette.text2,
                         style = MaterialTheme.typography.labelMedium,
                     )
@@ -124,7 +126,7 @@ fun SubtitlePickerSheet(
                     FilterChip(
                         selected = selectedLanguageCode == null,
                         onClick = { onSelectLanguage(null) },
-                        label = { Text("Semua") },
+                        label = { Text(strings.subAll) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = palette.accentDim,
                             selectedLabelColor = palette.accent2,
@@ -153,7 +155,7 @@ fun SubtitlePickerSheet(
                 if (attachedTracks.isNotEmpty()) {
                     item(key = "header_attached") {
                         Text(
-                            text = "Track Terpasang / Terdeteksi",
+                            text = strings.subAttachedSection,
                             color = palette.text2,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
@@ -189,7 +191,7 @@ fun SubtitlePickerSheet(
                                 if (isActive) {
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = "Aktif",
+                                        contentDescription = strings.subActiveBadge,
                                         tint = palette.accent2,
                                         modifier = Modifier.size(18.dp),
                                     )
@@ -212,7 +214,7 @@ fun SubtitlePickerSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Cari Subtitle Online",
+                            text = strings.subSearchOnline,
                             color = palette.text2,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
@@ -220,7 +222,7 @@ fun SubtitlePickerSheet(
                         IconButton(onClick = onRefreshSearch, enabled = !isSearching) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Muat ulang pencarian subtitle",
+                                contentDescription = strings.subReloadSearch,
                                 tint = palette.accent2,
                             )
                         }
@@ -262,7 +264,7 @@ fun SubtitlePickerSheet(
                                         modifier = Modifier.weight(1f),
                                     )
                                     TextButton(onClick = onRefreshSearch) {
-                                        Text("Coba Lagi", color = palette.accent2)
+                                        Text(strings.retry, color = palette.accent2)
                                     }
                                 }
                             }
@@ -291,6 +293,7 @@ private fun SubtitleResultRow(
     onClick: () -> Unit,
 ) {
     val palette = LocalStreambertPalette.current
+    val strings = LocalAppStrings.current
     val isSubDl = item.provider == SubtitleProvider.SUBDL
     val badgeBg = if (isSubDl) Color(0x266395FF) else Color(0x26B482FF)
     val badgeFg = if (isSubDl) Color(0xFF6395FF) else Color(0xFFB482FF)
@@ -359,7 +362,7 @@ private fun SubtitleResultRow(
             } else {
                 Icon(
                     imageVector = Icons.Rounded.Download,
-                    contentDescription = "Pasang subtitle",
+                    contentDescription = strings.subAttachBtn,
                     tint = palette.accent2,
                     modifier = Modifier.size(20.dp),
                 )

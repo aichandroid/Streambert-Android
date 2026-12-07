@@ -2,6 +2,7 @@ package com.streambert.android.feature.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.streambert.android.core.i18n.AppLanguageHolder
 import com.streambert.android.core.network.TmdbApi
 import com.streambert.android.core.network.TmdbAuthException
 import com.streambert.android.core.network.TmdbMediaItem
@@ -85,7 +86,7 @@ class SearchViewModel(
                         } catch (_: TmdbMissingTokenException) {
                             emit(
                                 SearchFetchState(
-                                    errorMessage = "Token TMDB belum diatur.",
+                                    errorMessage = AppLanguageHolder.strings.searchErrMissingToken,
                                     isLoading = false,
                                     hasSearched = true,
                                 ),
@@ -93,7 +94,7 @@ class SearchViewModel(
                         } catch (_: TmdbAuthException) {
                             emit(
                                 SearchFetchState(
-                                    errorMessage = "Token TMDB tidak valid (401/403).",
+                                    errorMessage = AppLanguageHolder.strings.searchErrAuth,
                                     isLoading = false,
                                     hasSearched = true,
                                 ),
@@ -101,7 +102,7 @@ class SearchViewModel(
                         } catch (_: TmdbUnreachableException) {
                             emit(
                                 SearchFetchState(
-                                    errorMessage = "Tidak ada koneksi internet.",
+                                    errorMessage = AppLanguageHolder.strings.searchErrOffline,
                                     isLoading = false,
                                     hasSearched = true,
                                 ),
@@ -109,7 +110,7 @@ class SearchViewModel(
                         } catch (e: Exception) {
                             emit(
                                 SearchFetchState(
-                                    errorMessage = e.message ?: "Pencarian gagal.",
+                                    errorMessage = e.message ?: AppLanguageHolder.strings.searchErrFailed,
                                     isLoading = false,
                                     hasSearched = true,
                                 ),
